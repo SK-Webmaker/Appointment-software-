@@ -2,6 +2,25 @@
 
 Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
 
+## 1 December 2026 — preview outreach (founding offer)
+
+- **Founding places:** 20 of 20 left (none paid yet).
+- **Replies:** 0 from businesses (2 cold pitches to us, ignored). **Bounces:** 0.
+- **Follow-ups:** 4 sent with the founding offer, in their threads, to the
+  28 Nov first emails.
+- **Found:** 2 businesses that pass every check (a day spa, first group; a
+  tattoo studio that publishes its minimum, hourly and day rates, first group)
+  out of about 20 looked at. Skipped: a doctor-led clinic, two sites with no
+  prices of their own, one with nothing dated 2025 or later.
+- **Website track:** none sent; no tradie site checked today failed a
+  website fact.
+- **Sent:** 2 first emails with the founding offer and their picture.
+  Mail-tester 8.7/10. 7 emails from the inbox today in all (cap 25).
+- **Founding trial:** the business on the founding trial asked whether online
+  bookings can wait for her approval. Reply drafted for the owner from what
+  Kairo has (consultation first and booking links, phone alerts, slot
+  interval, minimum notice, service length for gaps, blocked time).
+
 ## 30 November 2026 — first founding trial
 
 - **Sale check (29–30 Nov):** 1 free trial started through the founding link
