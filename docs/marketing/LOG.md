@@ -2,6 +2,50 @@
 
 Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
 
+## 30 November 2026 — first founding trial
+
+- **Sale check (29–30 Nov):** 1 free trial started through the founding link
+  (`signup: started … from founder (trial)` at 00:55 UTC), by one of the two
+  warm Instagram leads the owner messaged on 28 Nov. Not paid yet: it's a
+  sale when it's kept for A$200. No sales.
+
+## 30 November 2026 — preview outreach (founding offer)
+
+- **Founding places:** 20 of 20 left (none paid yet).
+- **Replies:** 0 from businesses (2 cold pitches to us, ignored). **Bounces:** 0.
+- **Follow-ups:** 6 sent with the founding offer, in their threads, to the
+  26 Nov first emails.
+- **Found:** 2 businesses that pass every check (a massage and day spa, first
+  group; a beauty clinic and day spa, second group) out of about 25 looked
+  at. Most skin clinics either book online already, publish no prices, or
+  are medical clinics, which aren't a fit.
+- **Website track:** none sent yet; no business checked today failed a
+  website fact.
+- **Sent:** see below once the pictures are live.
+
+## 30 November 2026 — weekly run
+
+- **Site check:** clean. All 38 sitemap pages and `llms.txt` name no other
+  booking platform; the site's price matches the live checkout ($400 once or
+  3 × $150); the 9 old comparison addresses and `/compare` still answer 301.
+- **Positions:** the search tool here (US) shows no kairobookings.com result
+  for `site:kairobookings.com` or the target searches; Capterra and GetApp
+  listings fill those results, which is what `BACKLINKS.md` step 1 is for.
+- **Autocomplete (Google AU):** "booking software for" → massage therapist,
+  salons, estheticians, photographers. "salon software australia" → best /
+  hair / beauty salon software australia (pages exist for all three).
+- **Added:** `/booking-software-for-massage-therapists` (commit ab85817),
+  built only on what Kairo has, with what it doesn't do (health fund
+  claiming, rooms, vouchers, packages). Linked from the service-businesses
+  and cosmetic clinic pages, the footer, the sitemap and `llms.txt`.
+- **Visits (Lovable, 22–29 Nov):** 84 visitors, 86 page views. Sources:
+  direct 77, google.com 4, facebook 1, instagram 1, yahoo 1. Countries: US
+  43 (mostly crawlers), India 15, Australia 10. Top pages: home 32,
+  `/websites` 7.
+- **Signups / sales (Render log, 22–29 Nov):** 0 started, 0 paid.
+- **Outreach this week (23–29 Nov):** 24 first emails, 25 follow-ups,
+  0 replies, 0 new bounces. Founding offer live from 28 Nov.
+
 ## 28 November 2026 — founding offer (owner asked)
 
 - **Offer:** A$200 once instead of A$400 for the first 20 businesses, in

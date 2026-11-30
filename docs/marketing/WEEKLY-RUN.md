@@ -4,8 +4,10 @@ A scheduled Claude session does this every Monday. It is written to be
 followed by a session that starts with no memory of the work before it — read
 [`README.md`](README.md) first for why, then do the steps in order.
 
-**The job:** keep Kairo the best answer for Australian salon and barber owners
-looking for a way off a monthly booking bill, and report what sold.
+**The job:** keep Kairo the best answer for Australian appointment businesses
+(salons and barbers, and since 28 Nov 2026 clinics, studios, massage and
+other high-value service businesses) looking for a way off a monthly booking
+bill, and report what sold.
 
 ## Where things are
 
@@ -142,9 +144,13 @@ summary — that is what the owner reads. **If there was a sale, say so first.**
 Every page is about the problem or the kind of business, never about another
 platform.
 
-1. A cosmetic-tattoo booking page. Build it only after checking the app
-   covers consent, patch tests, deposits and healed-result photos.
-2. `/switch-salon-software`: moving your clients and bookings to a new system
+1. `booking software for photographers` (Google AU autocomplete, 30 Nov).
+   Check first that Kairo suits sessions at a studio, deposits and a
+   balance paid later, and say plainly that it doesn't plan travel.
+2. A cosmetic-tattoo booking page. The app covers consent, patch tests,
+   deposits and photos, but autocomplete showed nothing for "cosmetic
+   tattoo booking" on 30 Nov, so it waits.
+3. `/switch-salon-software`: moving your clients and bookings to a new system
    without losing anyone (export a CSV from any system, import, tell
    clients). Autocomplete showed nothing for "switch salon software" on
    9 Nov, so it waits behind pages people do search for.
@@ -161,6 +167,12 @@ Done: the four pages listed under "Pages about the monthly bill", `/guide`,
 `/nail-salon-software-australia` (9 Nov 2026),
 `/lash-and-brow-booking-software-australia` (16 Nov 2026), and
 `/salon-no-show-policy` and `/salon-client-record-app` (16 Nov 2026, SEO push),
-`/how-to-start-a-lash-business` (23 Nov 2026).
+`/how-to-start-a-lash-business` (23 Nov 2026), the free tools `/tools`,
+`/salon-pricing-calculator`, `/salon-price-list-maker` and
+`/instagram-booking-link` (26 Nov 2026),
+`/booking-software-for-service-businesses`,
+`/cosmetic-clinic-booking-software-australia` and
+`/tattoo-booking-software-australia` (28 Nov 2026), and
+`/booking-software-for-massage-therapists` (30 Nov 2026).
 Still hidden on purpose: the `/features/*` pages (placeholders with `noindex`).
 Removed 22 Oct 2026: nine pages that named other platforms (they redirect).
