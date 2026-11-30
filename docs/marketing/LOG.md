@@ -21,7 +21,8 @@ Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
   are medical clinics, which aren't a fit.
 - **Website track:** none sent yet; no business checked today failed a
   website fact.
-- **Sent:** see below once the pictures are live.
+- **Sent:** 2 first emails with the founding offer and their picture.
+  Mail-tester 8.7/10. 9 emails from the inbox today in all (cap 25).
 
 ## 30 November 2026 — weekly run
 
