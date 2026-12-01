@@ -2,6 +2,31 @@
 
 Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
 
+## 2 December 2026 — preview outreach (founding offer)
+
+- **Founding places:** 20 of 20 left (none paid yet).
+- **Replies:** 0 from businesses. **Bounces:** 0 new.
+- **Follow-ups:** 0 due (the 28 Nov batch was followed up yesterday; the
+  30 Nov and 1 Dec emails are due 3 and 4 Dec).
+- **Now free to try:** 6 sent, to the 19 Nov batch (follow-ups 9 days ago, no
+  reply, no bounce). The 22 Nov batch is due tomorrow.
+- **Found:** 4 that pass every check out of about 30 looked at: 1 first group
+  (a day spa that books by phone or SMS), 3 second group (two day spas, one
+  skin clinic). Skipped: two skin clinics and a tattoo studio with nothing
+  dated 2025 or later on their own sites, one tattoo studio with only two
+  prices, four with no published email.
+- **Sent:** 4 first emails with the founding offer and their picture (1
+  founding first email, 3 founding second-group). Mail-tester 8.7/10. 13
+  emails from the inbox today in all (cap 25).
+- **Website track:** none sent; the three trade sites checked all work on
+  phones, use https and are dated 2023 or later.
+- **Founding trial:** the business on the trial switched on consultation-first
+  and asked to keep her menu showing, with an accept/decline step for online
+  bookings. Reply drafted for the owner (turn consultation-first off for the
+  menu; free times only, Google Calendar busy times, minimum notice and phone
+  alerts cover clashes). Kairo has no accept/decline step for public bookings
+  yet; offered to the owner as a build.
+
 ## 1 December 2026 — preview outreach (founding offer)
 
 - **Founding places:** 20 of 20 left (none paid yet).
