@@ -20,6 +20,13 @@ Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
   bookings can wait for her approval. Reply drafted for the owner from what
   Kairo has (consultation first and booking links, phone alerts, slot
   interval, minimum notice, service length for gaps, blocked time).
+- **Instagram (owner asked):** 22 more Australian accounts that book by DM
+  (lash, nails, tattoo, cosmetic tattoo, barbers; none messaged before). The
+  owner followed them all. DMs changed to ease in: the first message is a
+  personal line, a hint at the founding spots and one yes/no question, with
+  no price or link. The offer and link go only to those who reply.
+- **Reel:** a 9:16 version of the explainer for Reels, ending on the founding
+  spots and "DM us the word FOUNDING".
 
 ## 30 November 2026 — first founding trial
 
