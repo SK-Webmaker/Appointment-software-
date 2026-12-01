@@ -73,7 +73,7 @@ test('it welcomes the owner by first name and says how to contact Kairo', async 
     assert.match(body, /support@kairobookings\.com/, 'the support address');
     assert.match(body, /Monday to Friday/, 'and when someone answers');
     assert.match(body, /kairobookings\.com\/guide/, 'the guide');
-    assert.match(body, /14 days for a full refund/);
+    assert.doesNotMatch(body, /refund/i, 'no change-of-mind refunds: the free trial is the time to try it');
     assert.match(body, /owner@salon\.example/, 'the address they sign in with');
   }
   assert.match(m.html, /mailto:support@kairobookings\.com/);

@@ -90,6 +90,7 @@ before(async () => {
     shardUrl: shard.base,
     platformKey: KEY,
     env: {
+      KAIRO_REFUND_DAYS: '14', // the no-reason window mechanism, switched on to test it
       KAIRO_BASE_DOMAIN: DOMAIN,
       STRIPE_SECRET_KEY: 'sk_test_platform',
       STRIPE_API_BASE: stripe.base,

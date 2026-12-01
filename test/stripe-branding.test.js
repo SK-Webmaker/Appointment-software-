@@ -197,7 +197,7 @@ test('Kairo\'s own checkout is Kairo\'s, with the refund promise beside the butt
   const p = sessionsAsked()[0].params;
   assert.equal(p.get('branding_settings[display_name]'), 'Kairo');
   assert.equal(p.get('branding_settings[icon][url]'), 'https://start.kairobookings.test/icons/kairo-512.png');
-  assert.match(p.get('custom_text[submit][message]'), /One payment for Luxe Hair\. No monthly fee, no commission — and a full refund within 14 days/);
+  assert.equal(p.get('custom_text[submit][message]'), 'One payment for Luxe Hair. No monthly fee, no commission.', 'no refund promise: the free trial is the time to try it');
   assert.equal(sessionsAsked()[0].version, '2025-09-30.clover');
 
   refuseBranding = true;
@@ -231,10 +231,11 @@ test('the owner gets a receipt for Kairo they can hand their accountant', async 
     let m = sent.at(-1);
     assert.equal(m.subject, 'Receipt KRO-00007 — Kairo for Luxe Hair');
     const { SELLER } = await import('../platform/seller.js');
-    for (const want of ['KRO-00007', 'A$410.00', 'Apple Pay · Visa ending 4242', 'Paid in full', '14 days', 'Mia Chen', 'pay.stripe.test/receipts/abc', '/icons/kairo-180.png', `sold by ${SELLER}`]) {
+    for (const want of ['KRO-00007', 'A$410.00', 'Apple Pay · Visa ending 4242', 'Paid in full', 'Mia Chen', 'pay.stripe.test/receipts/abc', '/icons/kairo-180.png', `sold by ${SELLER}`]) {
       assert.ok(m.html.includes(want), `shows ${want}`);
     }
     assert.ok(!m.html.includes('GST'), 'no GST claimed unless the seller says so');
+    assert.ok(!/refund/i.test(m.html) && !/refund/i.test(m.text), 'no change-of-mind refund promised');
 
     Object.assign(process.env, { PLATFORM_ABN: '98 765 432 109', PLATFORM_GST: '1' });
     r = await emailReceipt('mia@luxe.example', { receiptNo: 'KRO-00007', ownerName: 'Mia Chen', businessName: 'Luxe Hair', amountCents: 41000 });

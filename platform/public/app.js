@@ -175,7 +175,7 @@ function renderForm(prefill = {}, error = '') {
     <div class="card">
       <h2 style="margin-bottom:10px">How would you like to start?</h2>
       ${planPicker(chosenPlan)}
-      <div class="hint">Same Kairo every way. No commission, and a full refund within 14 days of paying.</div>
+      <div class="hint">Same Kairo every way. No commission. Not sure yet? Try it free for 14 days first.</div>
       <ul class="ticks">
         <li>Your own booking page customers book on</li>
         <li>Automatic confirmations and reminders</li>

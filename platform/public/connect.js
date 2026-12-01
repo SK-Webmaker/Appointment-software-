@@ -62,8 +62,10 @@ function cancelCard(s) {
   return `<div class="card">
     <h2>Cancel and refund</h2>
     ${left > 0
-    ? `<p class="hint">You have <b>${left} day${left === 1 ? '' : 's'}</b> left of the 14-day window. Inside it we refund ${money(s.price_cents)} in full, no reason needed. We email you a complete copy of your data first, then switch your Kairo off.</p>`
-    : `<p class="hint">The 14-day no-reason window has passed. If Kairo has a fault we can't fix, the Australian Consumer Law still applies — tell us what's wrong and we'll look at it.</p>`}
+    ? `<p class="hint">You have <b>${left} day${left === 1 ? '' : 's'}</b> left of the ${s.refund_window_days || 14}-day window. Inside it we refund ${money(s.price_cents)} in full, no reason needed. We email you a complete copy of your data first, then switch your Kairo off.</p>`
+    : s.refund_window_days === 0
+      ? `<p class="hint">Kairo doesn't give refunds for change of mind, because every plan can start with a free 14-day trial. If Kairo has a fault we can't fix, the Australian Consumer Law still applies — tell us what's wrong and we'll look at it.</p>`
+      : `<p class="hint">The no-reason window has passed. If Kairo has a fault we can't fix, the Australian Consumer Law still applies — tell us what's wrong and we'll look at it.</p>`}
     <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--dim)">I want to cancel</summary>
       <form id="rf" style="margin-top:12px">
         <label for="reason">Anything you'd like to tell us? (optional)</label>

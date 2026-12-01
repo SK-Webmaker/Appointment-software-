@@ -279,6 +279,8 @@ async function api(req, res, url, ip) {
       total_cents: b.price_cents,
       paid_at: b.paid_at,
       refund_days_left: signup.refundDaysLeft(b),
+      // 0: no change-of-mind refunds, so the app shows no countdown.
+      refund_window_days: signup.refundDays(),
       refunded: Boolean(b.refunded_at),
       base_domain: signup.BASE_DOMAIN(),
       suggested_domain: `${b.slug}.${signup.BASE_DOMAIN()}`,

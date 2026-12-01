@@ -25,6 +25,7 @@ before(async () => {
   platform = await startPlatform({
     shardUrl: shard.base, platformKey: KEY,
     env: {
+      KAIRO_REFUND_DAYS: '14',
       KAIRO_BASE_DOMAIN: DOMAIN, STRIPE_API_BASE: stripe.base, STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: stripe.webhookSecret,
       ABR_API_BASE: abr.base, ABR_GUID: 'g', RESEND_API_KEY: resend.fullKey, PLATFORM_FROM_EMAIL: 'hello@kairobookings.test', RESEND_API_BASE: resend.base,
     },

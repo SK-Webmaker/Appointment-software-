@@ -7,6 +7,7 @@
 // inside its own Kairo. This keeps that boundary visible: different file,
 // different credentials, different bill.
 import { SELLER, SELLER_COUNTRY } from './seller.js';
+import { refundDays } from './refund-policy.js';
 const RESEND_KEY = () => String(process.env.RESEND_API_KEY || '').trim();
 const FROM = () => String(process.env.PLATFORM_FROM_EMAIL || '').trim();
 const CS_USER = () => String(process.env.CLICKSEND_USERNAME || '').trim();
@@ -183,7 +184,7 @@ export const emailReady = (to, { businessName, url, appUrl, sending = 'kairo', o
     + `The Kairo app for your iPhone: ${appUrl}\n`
     + `How to do everything, step by step: ${guide}\n\n`
     + `We're here to help\nEmail ${support} and a person at Kairo will reply, Monday to Friday, 9am to 5pm Melbourne time. Usually the same day.\n\n`
-    + `Not what you needed? You have 14 days for a full refund, no reason needed: Account → Refund and delete my Kairo.\n\n`
+    + (refundDays() > 0 ? `Not what you needed? You have ${refundDays()} days for a full refund, no reason needed: Account → Refund and delete my Kairo.\n\n` : '')
     + `— The Kairo team\nkairobookings.com`;
 
   const e = escHtml;
@@ -224,7 +225,7 @@ export const emailReady = (to, { businessName, url, appUrl, sending = 'kairo', o
       <div style="color:#0f172a;font-weight:700;font-size:15px">We're here to help</div>
       <div style="color:#334155;font-size:14px;line-height:1.6;margin-top:6px">Email ${a(`mailto:${support}`, support)} and a person at Kairo will reply — Monday to Friday, 9am to 5pm Melbourne time, usually the same day.</div>
     </td></tr></table>
-    <p style="margin:18px 0 0;color:#64748b;font-size:12.5px;line-height:1.6">Not what you needed? You have 14 days for a full refund, no reason needed: Account → Refund and delete my Kairo.</p>
+    ${refundDays() > 0 ? `<p style="margin:18px 0 0;color:#64748b;font-size:12.5px;line-height:1.6">Not what you needed? You have ${refundDays()} days for a full refund, no reason needed: Account → Refund and delete my Kairo.</p>` : ''}
     <p style="margin:18px 0 0;color:#0f172a;font-size:14px">— The Kairo team</p>
   </td></tr>
 </table>
@@ -278,7 +279,7 @@ export const emailReceipt = (to, { receiptNo, ownerName = '', businessName, amou
     + `Date: ${date}\nBilled to: ${ownerName ? `${ownerName}, ` : ''}${businessName} (${to})\nFrom: ${f.seller}\n\n`
     + `${item} (${terms}): ${aud(amountCents)}\n`
     + `${f.gstCents ? `Includes GST: ${aud(f.gstCents)}\n` : ''}Total paid: ${aud(amountCents)} (${f.cardLabel})\n\n`
-    + `Not what you needed? You have 14 days for a full refund: in Kairo, Account → Refund and delete my Kairo.\n`
+    + (refundDays() > 0 ? `Not what you needed? You have ${refundDays()} days for a full refund: in Kairo, Account → Refund and delete my Kairo.\n` : '')
     + `${receiptUrl ? `Stripe's copy of this payment: ${receiptUrl}\n` : ''}Questions: ${support}\n\n— The Kairo team\nkairobookings.com`;
   const meta = (k, v) => `<tr><td style="padding:4px 0;color:#64748b;font-size:13px">${k}</td><td style="padding:4px 0;color:#0f172a;font-size:13px;text-align:right">${v}</td></tr>`;
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
@@ -319,7 +320,7 @@ export const emailReceipt = (to, { receiptNo, ownerName = '', businessName, amou
     </table>
   </td></tr>
   <tr><td style="padding:14px 32px 28px">
-    <p style="margin:0 0 10px;color:#475569;font-size:13.5px;line-height:1.6">Not what you needed? You have <b>14 days</b> for a full refund, no reason needed: in Kairo, Account → Refund and delete my Kairo.</p>
+    ${refundDays() > 0 ? `<p style="margin:0 0 10px;color:#475569;font-size:13.5px;line-height:1.6">Not what you needed? You have <b>${refundDays()} days</b> for a full refund, no reason needed: in Kairo, Account → Refund and delete my Kairo.</p>` : ''}
     ${receiptUrl ? `<p style="margin:0 0 10px;color:#475569;font-size:13.5px;line-height:1.6"><a href="${e(receiptUrl)}" style="color:#2563eb;text-decoration:none;font-weight:600">Stripe's copy of this payment</a></p>` : ''}
     <p style="margin:0;color:#475569;font-size:13.5px;line-height:1.6">Questions about this receipt? Email <a href="mailto:${e(support)}" style="color:#2563eb;text-decoration:none;font-weight:600">${e(support)}</a>.</p>
   </td></tr>
@@ -345,12 +346,13 @@ const auDate = (iso) => {
 const dollarsOf = (c) => `$${(c / 100).toFixed(0)}`;
 const priceLine = (plans = []) => {
   const founder = plans.find((p) => p.id === 'founder');
-  if (founder) return `${dollarsOf(founder.cents)} once, your founding price${founder.usual_cents ? ` (normally ${dollarsOf(founder.usual_cents)})` : ''}. Then nothing to pay, ever. No commission, and a full refund within 14 days of paying.`;
+  if (founder) return `${dollarsOf(founder.cents)} once, your founding price${founder.usual_cents ? ` (normally ${dollarsOf(founder.usual_cents)})` : ''}. Then nothing to pay, ever. No commission${refundTail()}.`;
   const once = plans.find((p) => p.id === 'once');
   const monthly = plans.find((p) => p.id === 'monthly');
   if (!once || !monthly) return '$400 once, or 3 monthly payments of $150. Then nothing to pay, ever.';
-  return `${dollarsOf(once.cents)} once, or ${monthly.payments} monthly payments of ${dollarsOf(monthly.cents)}. Then nothing to pay, ever. No commission, and a full refund within 14 days of paying.`;
+  return `${dollarsOf(once.cents)} once, or ${monthly.payments} monthly payments of ${dollarsOf(monthly.cents)}. Then nothing to pay, ever. No commission${refundTail()}.`;
 };
+const refundTail = () => (refundDays() > 0 ? `, and a full refund within ${refundDays()} days of paying` : '');
 const LOCKED_LIST = 'Kai (your assistant), text reminders, deposits and card payments, automatic and bulk messages, and your own email address';
 
 /** The words of each trial email. Pure, so the tests can read every one. */
@@ -460,7 +462,7 @@ export function trialEmailContent(kind, f) {
         hi,
         `${f.businessName} is yours, exactly as you set it up in your trial. ${LOCKED_LIST[0].toUpperCase()}${LOCKED_LIST.slice(1)} are now unlocked, ready to set up whenever you like.`,
         `Your booking page: ${f.url}/book`,
-        'Not what you needed? You have 14 days for a full refund, no reason needed: Account, then Refund and delete my Kairo.',
+        ...(refundDays() > 0 ? [`Not what you needed? You have ${refundDays()} days for a full refund, no reason needed: Account, then Refund and delete my Kairo.`] : []),
       ],
       cta: open,
     },

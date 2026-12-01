@@ -94,7 +94,9 @@ export const publicPlans = () => Object.values(PLANS()).filter((p) => p.id !== '
 export const APP_URL = () => String(process.env.KAIRO_APP_URL || appStoreUrl() || 'https://apps.apple.com/');
 export const PLATFORM_ORIGIN = () => String(process.env.PLATFORM_ORIGIN || 'https://kairobookings.com').replace(/\/+$/, '');
 /** No reason needed inside this many days. After it, the consumer law decides. */
-export const REFUND_DAYS = Number(process.env.KAIRO_REFUND_DAYS || 14);
+// No-reason refunds: none by default, see refund-policy.js.
+export { refundDays } from './refund-policy.js';
+import { refundDays } from './refund-policy.js';
 const CODE_TTL_MIN = 10;
 const CODE_MAX_ATTEMPTS = 5;
 /** How long an unpaid signup holds its address before somebody else may have it. */
@@ -779,8 +781,8 @@ export function byConnectToken(token) {
 /** How long is left on the no-reason refund, in whole days. Negative once gone. */
 export function refundDaysLeft(b) {
   const paid = Date.parse(`${String(b.paid_at || '').replace(' ', 'T')}Z`) || 0;
-  if (!paid) return REFUND_DAYS;
-  return Math.ceil((paid + REFUND_DAYS * 86400000 - Date.now()) / 86400000);
+  if (!paid) return refundDays();
+  return Math.ceil((paid + refundDays() * 86400000 - Date.now()) / 86400000);
 }
 
 /**
@@ -796,7 +798,9 @@ export async function selfRefund(connectToken, reason = '') {
   if (b.refunded_at) return { already: true };
   const left = refundDaysLeft(b);
   if (left <= 0) {
-    openTask(b.id, 'refund_request', `Asked ${left * -1} day(s) after the ${REFUND_DAYS}-day window. Reason: ${reason || '(none given)'}`);
+    openTask(b.id, 'refund_request', refundDays() > 0
+      ? `Asked ${left * -1} day(s) after the ${refundDays()}-day window. Reason: ${reason || '(none given)'}`
+      : `Asked for a refund (no change-of-mind refunds: they had the free trial). Check whether the consumer law requires one. Reason: ${reason || '(none given)'}`);
     record(b.id, 'refund:requested-late', reason);
     return { queued: true, days_left: left };
   }
@@ -885,7 +889,7 @@ export function checkTrialAllowed({ ownerId = null, phone = '', ip = '' } = {}) 
     if (n >= 2) throw err(429, 'Too many free trials from one connection today. Try again tomorrow, or choose a plan.');
   }
   const running = db.prepare("SELECT COUNT(*) AS n FROM businesses WHERE state IN ('trial', 'trial_ended')").get().n;
-  if (running >= TRIAL_CAP()) throw err(503, "Free trials are full for the moment. You can still get Kairo now, with a full refund within 14 days if it isn't right for you.");
+  if (running >= TRIAL_CAP()) throw err(503, `Free trials are full for the moment. Try again tomorrow, or get Kairo now${refundDays() > 0 ? `, with a full refund within ${refundDays()} days if it isn't right for you` : ''}.`);
 }
 
 /** Where the owner of a trial goes to choose a plan. Only ever shown to them. */

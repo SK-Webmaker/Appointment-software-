@@ -3996,7 +3996,9 @@ route('GET', '/api/account/guarantee', async () => {
       refunded: Boolean(d.refunded),
       paid_at: String(d.paid_at || ''),
       price_cents: Number(d.price_cents || 0),
-      window_days: 14,
+      // 0 means no change-of-mind refunds (every plan can start with a free
+      // trial). A platform too old to say is still on the 14-day window.
+      window_days: Number(d.refund_window_days ?? 14),
       // The platform also returns the owner's email here; it is not carried
       // through. The account page already knows who is signed in, and passing a
       // personal detail down a second path is how it ends up somewhere it was

@@ -57,6 +57,25 @@ function guaranteeCard(g) {
   }
   const left = Number(g.days_left || 0);
   const live = left > 0;
+  // No change-of-mind refunds: the free trial was the time to try it. Asking
+  // still reaches a person, because the consumer law can require a refund.
+  if (Number(g.window_days) === 0) {
+    return `
+    <div class="card gtee-card">
+      <div class="card-title">Refunds</div>
+      <div class="card-sub">Kairo doesn't give refunds for change of mind, because every plan can
+        start with a free 14-day trial. If Kairo has a fault we can't fix, the Australian Consumer
+        Law still applies: tell us what's wrong and a person will look at it and reply by email.</div>
+      <div class="field" style="margin-top:14px">
+        <label>What's wrong? (optional)</label>
+        <textarea id="acct-refund-reason" rows="3" maxlength="300"
+          placeholder="What isn't working, or what you needed and didn't get."></textarea>
+      </div>
+      <div class="acct-meta" style="margin:4px 0 10px">We email you a code first to confirm it is you.</div>
+      <button type="button" class="btn" id="acct-refund">${icon('back', 14)} Ask for a refund</button>
+      ${g.paid_at ? `<div class="acct-meta" style="margin-top:10px">Bought ${esc(fmtDate(String(g.paid_at).slice(0, 10), { weekday: false }))}</div>` : ''}
+    </div>`;
+  }
   const amount = g.price_cents ? `$${(g.price_cents / 100).toFixed(2).replace(/\.00$/, '')}` : 'what you paid';
   return `
     <div class="card gtee-card">
@@ -702,9 +721,8 @@ export async function renderAccount(container) {
         <div class="card-sub">This is your whole book — every client, every appointment, every invoice.
           Closing signs everybody out and takes your booking page down straight away. The files are
           deleted seven days later, so if you press this at 11pm by mistake, it can still be undone at 9am.</div>
-        <div class="hint" style="margin:14px 0 0">Export your clients first if you want a copy. A refund, if
-          you are still inside the guarantee, is the button further up — this one closes the account
-          without refunding anything.</div>
+        <div class="hint" style="margin:14px 0 0">Export your clients first if you want a copy. This closes
+          the account without refunding anything.</div>
         <button type="button" class="btn danger" id="acct-close" style="margin-top:16px">
           ${icon('trash', 14)} Close my account
         </button>

@@ -10,6 +10,7 @@
 //   2. Webhook signatures are verified, and a replayed one is harmless because
 //      provisioning is idempotent on the session id.
 import crypto from 'node:crypto';
+import { refundDays } from './refund-policy.js';
 
 const API_BASE = () => process.env.STRIPE_API_BASE || 'https://api.stripe.com';
 const key = () => String(process.env.STRIPE_SECRET_KEY || '').trim();
@@ -110,7 +111,7 @@ export async function createCheckout({ businessId, slug, name, email, priceCents
   const params = monthly ? {
     ...common,
     mode: 'subscription',
-    'custom_text[submit][message]': `${dollars(priceCents)} today, then ${dollars(priceCents)} a month for ${payments - 1} more months — ${dollars(total)} in all, then nothing. No commission, and a full refund within 14 days if Kairo isn't right for you.`,
+    'custom_text[submit][message]': `${dollars(priceCents)} today, then ${dollars(priceCents)} a month for ${payments - 1} more months — ${dollars(total)} in all, then nothing. No commission${refundDays() > 0 ? `, and a full refund within ${refundDays()} days if Kairo isn't right for you` : ''}.`,
     'line_items[0][price_data][recurring][interval]': 'month',
     'line_items[0][price_data][product_data][name]': `Kairo — booking software for one salon (${payments} monthly payments)`,
     'subscription_data[description]': `Kairo for ${name}: ${payments} monthly payments of ${dollars(priceCents)}, then nothing`,
@@ -119,7 +120,7 @@ export async function createCheckout({ businessId, slug, name, email, priceCents
   } : {
     ...common,
     mode: 'payment',
-    'custom_text[submit][message]': `One payment for ${name}. No monthly fee, no commission — and a full refund within 14 days if Kairo isn't right for you.`,
+    'custom_text[submit][message]': `One payment for ${name}. No monthly fee, no commission${refundDays() > 0 ? ` — and a full refund within ${refundDays()} days if Kairo isn't right for you` : ''}.`,
     'payment_intent_data[description]': `Kairo for ${name}`,
     'line_items[0][price_data][product_data][name]': 'Kairo — booking software for one salon',
     'line_items[0][price_data][product_data][description]': `One payment for ${name}. No monthly fee, no commission.`,

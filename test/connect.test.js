@@ -75,6 +75,7 @@ before(async () => {
   platform = await startPlatform({
     shardUrl: shard.base, platformKey: KEY,
     env: {
+      KAIRO_REFUND_DAYS: '14', // the no-reason window mechanism, switched on to test it
       KAIRO_BASE_DOMAIN: DOMAIN,
       STRIPE_SECRET_KEY: 'sk_test_platform', STRIPE_API_BASE: stripe.base, STRIPE_WEBHOOK_SECRET: stripe.webhookSecret,
       ABR_API_BASE: abr.base, ABR_GUID: 'test-guid', KAIRO_ONCE_CENTS: '40000',
