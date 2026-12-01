@@ -36,8 +36,9 @@ If a repo is not in the session, add it with the `add_repo` tool and clone it.
    app's price") or one the visitor types into the calculator.
 2. **Only Kairo's own claims, and only true ones.** Kairo's price (owner's
    decision, 16 Nov 2026) is **$400 once, or three monthly payments of $150
-   ($450 in all)**, then "$0 a month, forever", "no commission", and a 14-day
-   full refund on either. Never "special offer" or "limited time" (these are
+   ($450 in all)**, then "$0 a month, forever" and "no commission". There are
+   no change-of-mind refunds (owner, 1 Dec 2026): the free 14-day trial is the
+   time to try it, so never promise a refund. Never "special offer" or "limited time" (these are
    the normal prices). Check the Kairo repo before claiming a feature (e.g.
    Kairo has no gift cards, memberships, Xero or marketplace), and say what
    monthly platforms commonly do better.

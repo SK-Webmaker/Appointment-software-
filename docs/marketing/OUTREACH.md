@@ -396,7 +396,7 @@ A reply of "link" (or anything like yes) gets **Reply: yes** below.
 > Sachi
 
 Every claim above is true in the app today: the cancel and confirm link,
-the 24-hour default reminder, live free times, the price, the refund and the
+the 24-hour default reminder, live free times, the price and the
 free 14-day trial (from 1.89.0, 24 Nov 2026: no card; Kai, texts, deposits,
 automatic messages and own email address come with a plan).
 Check `docs/KAIRO-INFO.md` before adding a new one.
