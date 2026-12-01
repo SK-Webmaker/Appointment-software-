@@ -1287,6 +1287,7 @@ function renderDetailsStep() {
       </div>
     </div>
     ${requirementNoticeHtml()}
+    ${approveNoteHtml()}
     ${depositNoteHtml()}
     ${payFullNoteHtml()}
     ${payChoiceHtml()}
@@ -1461,6 +1462,7 @@ async function submitBooking(details) {
     }
     throw err;
   }
+  if (res.requested) { renderRequested(res); return; }
   if (res.checkout_url) { location.href = res.checkout_url; return; }
   renderConfirmed(res);
 }
@@ -1626,6 +1628,7 @@ function depositCents() {
  * total with both lines on the checkout, not two transactions in a row.
  */
 function payChoiceHtml() {
+  if (state.info?.approve) return '';
   const p = state.info?.payment;
   if (!p?.configured || p.mode !== 'choice' || !state.services.length) return '';
   const total = cartTotalCents();
@@ -1649,6 +1652,7 @@ function payChoiceHtml() {
 
 /** The whole basket, due online, when the salon requires it. */
 function payFullNoteHtml() {
+  if (state.info?.approve) return '';
   const p = state.info?.payment;
   if (!p?.configured || p.mode !== 'full' || !state.services.length) return '';
   const total = cartTotalCents();
@@ -1662,6 +1666,7 @@ function payFullNoteHtml() {
 }
 
 function depositNoteHtml() {
+  if (state.info?.approve) return '';
   const cents = depositCents();
   if (!cents) return '';
   return `
@@ -1679,6 +1684,7 @@ function depositNoteHtml() {
  * Under 'choice' the label follows whichever option is currently selected.
  */
 function payButtonLabel() {
+  if (state.info?.approve) return 'Send booking request';
   const p = state.info?.payment;
   if (p?.configured && p.mode === 'full' && cartTotalCents() > 0) return 'Continue to payment';
   if (p?.configured && p.mode === 'choice' && cartTotalCents() > 0) {
@@ -1709,6 +1715,50 @@ function cancelPolicyHtml() {
           : `Plans change. You can cancel from the link in your confirmation up to
              <b>${hoursLabel(hrs)}</b> before your appointment${phone}.`}</div>
     </div>`;
+}
+
+/**
+ * "They pick a time, you approve" (docs/15-approve-bookings.md): said before
+ * they commit, so nobody leaves the page thinking they are booked when the
+ * business has not said yes yet.
+ */
+function approveNoteHtml() {
+  if (!state.info?.approve) return '';
+  const biz = esc(state.info.business_name || 'We');
+  return `
+    <div class="bk-summary" style="border-color:color-mix(in srgb, var(--accent) 40%, transparent)">
+      <span class="st-icon tint-cyan" style="width:34px;height:34px">${icon('clock')}</span>
+      <div><b>${biz} confirms every booking.</b> Send your request and your time is held for you.
+        <span style="color:var(--text-2)">You'll get a message as soon as it's confirmed.</span></div>
+    </div>`;
+}
+
+/** The screen after a request: what they asked for, and that it is not booked yet. */
+function renderRequested(res) {
+  state.step = 4;
+  root.innerHTML = `
+    ${headHtml()}
+    <div class="card confirm-card">
+      <div class="confirm-icon">${icon('send', 26)}</div>
+      <h2 style="font-size:20px;margin-bottom:6px">Request sent!</h2>
+      <div style="color:var(--text-2);max-width:36ch;margin:0 auto 18px">${esc(res.business_name || 'The business')}
+        will confirm your time. It's held for you until then, and we'll message you as soon as it's confirmed.</div>
+      <div class="bk-summary" style="justify-content:center">
+        <div style="text-align:center">
+          <b>${esc(res.service)}</b>${res.staff ? ` with ${esc(res.staff)}` : ''}<br>
+          <span style="color:var(--text-2)">${fmtDate(res.date)} · ${fmtTime(res.start_min)} – ${fmtTime(res.end_min)}</span>
+        </div>
+      </div>
+      ${res.patch_appointment ? `
+        <div class="bk-moved">Your patch test on
+          <b>${fmtDate(res.patch_appointment.date)} at ${fmtTime(res.patch_appointment.start_min)}</b>
+          is held as part of this request too.</div>` : ''}
+      <div style="color:var(--muted);font-size:13px">Not booked yet: you'll get a confirmation once it is.</div>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:22px">
+        <button class="btn" data-book-again>Back to the menu</button>
+      </div>
+    </div>
+    ${poweredHtml()}`;
 }
 
 function renderConfirmed(res, { depositPaid = false, depositCents: paidCents = 0 } = {}) {

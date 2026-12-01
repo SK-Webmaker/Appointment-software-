@@ -358,8 +358,19 @@ const MUTATIONS = {
   },
   'double-booking-allowed': {
     file: 'src/api.js', suites: ['public-booking'],
-    find: 'if (!freeSlotsFor(staffId, b.date, duration).includes(start)) {',
+    find: 'if (!freeSlotsFor(staffId, b.date, duration, slotOpts).includes(start)) {',
     replace: 'if (false) {',
+  },
+  // They pick a time, you approve (docs/15-approve-bookings.md).
+  'request-time-not-held': {
+    file: 'src/api.js', suites: ['booking-requests'],
+    find: '  busy.push(...requests.heldSlotsFor(staffId, date, { exceptId: exceptRequestId }));',
+    replace: '',
+  },
+  'request-books-straight-in': {
+    file: 'src/api.js', suites: ['booking-requests'],
+    find: 'return placeOnlineBooking(b, { asRequest: requests.approveMode() });',
+    replace: 'return placeOnlineBooking(b, { asRequest: false });',
   },
   'unknown-fields-accepted': {
     file: 'src/validate.js', suites: ['public-booking', 'settings'],

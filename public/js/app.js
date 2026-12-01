@@ -26,6 +26,7 @@ import { enablePullToRefresh } from './pull-refresh.js';
 import { mountKai, open as openKai } from './kai.js';
 import { loadTrial, trialBannerHtml } from './trial.js';
 import { mountChecklist } from './checklist.js';
+import { mountRequestBanner, refreshRequestBanner } from './pages/booking-requests.js';
 import { signedIn as nativeSignedIn, signedOut as nativeSignedOut, inApp, updateAvailable } from './native.js';
 
 export const state = {
@@ -247,7 +248,7 @@ function renderShell() {
         </div>` : ''}
         <div id="trial-banner"></div>
         <div id="app-update"></div>
-        <main class="content"><div id="setup-checklist"></div><div class="page" id="page"></div></main>
+        <main class="content"><div id="req-banner"></div><div id="setup-checklist"></div><div class="page" id="page"></div></main>
       </div>
       <nav class="tabbar" aria-label="Main">
         ${TABS.map(([k, label]) => `<a class="tab-item" data-nav="${k}" href="#/${k}">${icon(ROUTES[k].icon, 21)}<span>${label}</span></a>`).join('')}
@@ -291,6 +292,8 @@ function renderShell() {
     if (slot) slot.innerHTML = trialBannerHtml();
     if (t.trial) root.querySelector('#kai-btn')?.classList.add('locked');
   }).finally(() => { mountChecklist(root.querySelector('#setup-checklist')).catch(() => {}); });
+  // A client waiting on a yes (docs/15-approve-bookings.md), on every page.
+  mountRequestBanner(root.querySelector('#req-banner')).catch(() => {});
   // Inside the iPhone app, an app older than the App Store's says so.
   mountAppUpdate(root.querySelector('#app-update')).catch(() => {});
 
@@ -362,6 +365,7 @@ export async function refreshAll() {
 
 async function navigate() {
   const { page, params } = parseHash();
+  refreshRequestBanner().catch(() => {});
   const route = ROUTES[page] || ROUTES.dashboard;
   root.querySelectorAll('.nav-item[data-nav], .tab-item[data-nav]').forEach((el) => {
     el.classList.toggle('active', el.dataset.nav === page);

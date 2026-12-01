@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { getSetting, storageWarning, publicUrl, publicUrlIsRaw } from './src/db.js';
 import { MULTI, current, resolveHost, effectiveHost, withTenant, listTenantSlugs, isReadOnly, TENANTS_DIR, BASE_DOMAIN, getTenant, tenantFault, tenantFaults, slugForHost } from './src/tenant.js';
 import { sendJson } from './src/util.js';
-import { handleApi, maybeDailySummary, maybeWeeklyPlan, maybeMonthlyReport } from './src/api.js';
+import { handleApi, maybeDailySummary, maybeWeeklyPlan, maybeMonthlyReport, expireBookingRequests } from './src/api.js';
 import { startScheduler, chaseReviews } from './src/notify.js';
 import { runScheduledBackup } from './src/backup.js';
 import { runDailyPass } from './src/automations.js';
@@ -62,6 +62,13 @@ startScheduler({
       chaseReviews();
     } catch (err) {
       console.error('review chase:', err.message);
+    }
+    // Booking requests nobody answered in time (docs/15-approve-bookings.md):
+    // the held time is released and the client is told, once.
+    try {
+      expireBookingRequests();
+    } catch (err) {
+      console.error('booking requests:', err.message);
     }
     // Team members' own calendars (src/gcal.js): any switched-on import not
     // read in the last 10 minutes is read now and its busy time replaced.

@@ -6,6 +6,7 @@ import { esc, icon, money, fmtTime, fmtTimeShort, fmtDate, statusChip, initials,
 import { barChart } from '../charts.js';
 import { state } from '../app.js';
 import { drawEnquiries } from './enquiries.js';
+import { drawBookingRequests } from './booking-requests.js';
 import { openCampaign } from '../campaign-modal.js';
 
 const HOUR_LABEL = (h) => {
@@ -220,6 +221,7 @@ async function drawDashboard(container) {
          if they don't get one. It draws nothing at all when nobody is waiting,
          because a card that says "0" every morning is a card the owner stops
          seeing — and then misses the morning it says 2. -->
+    <div id="breq-slot"></div>
     <div id="enq-slot"></div>
 
     <!-- Today at a glance -->
@@ -506,6 +508,10 @@ async function drawDashboard(container) {
       </div>`).join('');
   }
 
+  // A client waiting on a yes comes first of all (docs/15-approve-bookings.md).
+  drawBookingRequests(container.querySelector('#breq-slot'), {
+    onChange: () => renderDashboard(container),
+  });
   drawEnquiries(container.querySelector('#enq-slot'), {
     onChange: () => renderDashboard(container),
   });

@@ -159,7 +159,7 @@ const NOTHING_YET = {
  */
 export const SETTINGS_GROUPS = [
   { id: 'business', label: 'Business', icon: 'note', say: 'Who you are, when you are open, and where.', secs: ['profile', 'hours', 'locations'] },
-  { id: 'booking', label: 'Online booking', icon: 'globe', say: 'What clients see and can do on your booking page.', secs: ['brand', 'page', 'consult', 'requests', 'waitlist'] },
+  { id: 'booking', label: 'Online booking', icon: 'globe', say: 'What clients see and can do on your booking page.', secs: ['howbook', 'brand', 'page', 'consult', 'requests', 'waitlist'] },
   { id: 'messages', label: 'Messages', icon: 'mail', say: 'Confirmations, reminders, texts and automatic messages to your clients.', secs: ['notif', 'sms', 'marketing'] },
   { id: 'payments', label: 'Payments', icon: 'card', say: 'Taking money online and at the counter, and how invoices look.', secs: ['payments', 'poscard', 'billing'] },
   { id: 'policies', label: 'Policies', icon: 'shield', say: 'No-show rules, patch tests and consent.', secs: ['noshow', 'safety'] },
@@ -503,6 +503,36 @@ export async function renderSettings(container, params) {
         <div class="hint" style="margin-top:12px">Different from the <b>waitlist</b> below: that one
           messages people automatically when a day they wanted frees up, and only for days you already
           open. This one reaches you, about anything, and you reply yourself.</div>
+      </div>
+
+      <div class="card" data-sec="howbook">
+        <div class="card-title">How clients book</div>
+        <div class="card-sub" style="margin-bottom:16px">How your booking page takes bookings. Change it any
+          time; your link stays the same.</div>
+        ${(() => {
+    const mode = s.consult_mode === '1' ? 'consult' : (s.approve_bookings === '1' ? 'approve' : 'instant');
+    const opt = (value, title, say) => `
+          <label class="pay-opt ${mode === value ? 'sel' : ''}">
+            <input type="radio" name="book_mode" value="${value}" ${mode === value ? 'checked' : ''}>
+            <span><b>${title}</b><br><span class="cell-sub">${say}</span></span>
+          </label>`;
+    return `
+        <form id="set-howbook" style="display:flex;flex-direction:column;gap:10px">
+          ${opt('instant', 'Straight in',
+    'Clients pick a service and a free time, and they\'re booked. Your phone gets a notification.')}
+          ${opt('approve', 'They pick a time, you approve',
+    'Your menu and free times stay on show. Clients choose a time and send a request; the time is held for them, your phone gets a notification, and you <b>accept or decline</b>. Nothing is booked until you accept, and they\'re told either way.')}
+          ${opt('consult', 'They message you first',
+    'No times on your booking page, just a button to message you. You book them yourself by sending a link (set up under <b>Consultation first</b> below).')}
+          <div class="field" id="howbook-hold" ${mode === 'approve' ? '' : 'hidden'}><label>Hold a requested time for</label>
+            <select name="request_expiry_hours" class="nice-select">${[
+    [6, '6 hours'], [12, '12 hours'], [24, '1 day'], [48, '2 days'], [72, '3 days'], [168, 'A week'],
+  ].map(([v, lab]) => `<option value="${v}" ${Number(s.request_expiry_hours || 48) === v ? 'selected' : ''}>${lab}</option>`).join('')}</select>
+            <div class="hint">If you haven't answered by then, the time is released and they're told, so nobody
+              is left waiting. Requests show at the top of your dashboard and in your calendar.</div></div>
+          <button class="btn primary" style="align-self:flex-start;margin-top:4px">${icon('check')} Save</button>
+        </form>`;
+  })()}
       </div>
 
       <div class="card" data-sec="consult">
@@ -1275,6 +1305,26 @@ export async function renderSettings(container, params) {
   container.querySelector('#sms-guided')?.addEventListener('click', () => {
     if (guardLocked('sms')) return;
     openSmsSetup({ onDone: () => renderSettings(container, params) });
+  });
+  container.querySelector('#set-howbook')?.addEventListener('change', (e) => {
+    if (e.target.name !== 'book_mode') return;
+    const form = e.currentTarget;
+    form.querySelectorAll('.pay-opt').forEach((l) => l.classList.toggle('sel', l.querySelector('input').checked));
+    form.querySelector('#howbook-hold').hidden = e.target.value !== 'approve';
+  });
+  container.querySelector('#set-howbook')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    // One choice, two stored switches. "They message you first" closes the
+    // booking page altogether, so it is the only one that touches consult_mode.
+    const mode = e.target.querySelector('input[name="book_mode"]:checked')?.value || 'instant';
+    state.settings = await api.put('/api/settings', {
+      approve_bookings: mode === 'approve' ? '1' : '0',
+      consult_mode: mode === 'consult' ? '1' : '0',
+      request_expiry_hours: e.target.elements.request_expiry_hours.value,
+    });
+    toast(mode === 'approve' ? 'Saved. New bookings will wait for your OK.' : 'Settings saved');
+    // The Consultation card below shows the same switch, so it is redrawn too.
+    renderSettings(container, params);
   });
   container.querySelector('#set-consult').addEventListener('submit', async (e) => {
     e.preventDefault();

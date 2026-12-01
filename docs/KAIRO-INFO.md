@@ -201,6 +201,14 @@ Ordered as a journey — this is the spine a scrolling site should follow.
    to the notice period, the slot reopens instantly, and the owner is emailed.
 7. **The link never goes stale** — it always reflects the current services,
    prices and opening hours.
+8. **Three ways to take bookings** (Settings → Online booking → How clients
+   book): **straight in**; **they pick a time, you approve**, where the menu
+   and free times stay on show, the client sends a request, the time is held,
+   the owner's phone is notified and they tap Accept or Decline (the client is
+   told either way, and nothing is booked until Accept); or **they message you
+   first**, with no times on the page and the owner booking them by link.
+   Requests take no deposit or payment online. See
+   `docs/15-approve-bookings.md`.
 
 ### ACT VIII — Set up once, then forget it
 > **Screens: `16`, `17`, `18`**

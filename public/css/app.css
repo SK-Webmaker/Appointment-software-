@@ -978,6 +978,19 @@ table.data th.num { text-align: right; }
 .cal-block .cb-label svg { flex: 0 0 auto; opacity: 0.75; }
 .cal-block .cb-time { color: var(--muted); font-size: 11px; }
 
+/* A time a client has asked for, held while the owner decides (docs/15-approve-bookings.md).
+   Dashed and in the accent colour: not an appointment yet, but not free either. */
+.cal-req {
+  position: absolute; left: 3px; right: 3px; z-index: 2; cursor: pointer; overflow: hidden;
+  padding: 4px 7px; border-radius: 8px; font-size: 11.5px; line-height: 1.35;
+  border: 1.5px dashed color-mix(in srgb, var(--accent, #38bdf8) 75%, transparent);
+  background: color-mix(in srgb, var(--accent, #38bdf8) 12%, var(--panel));
+}
+.cal-req:hover { background: color-mix(in srgb, var(--accent, #38bdf8) 20%, var(--panel)); }
+.cal-req .cb-label { display: flex; align-items: center; gap: 5px; font-weight: 650; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-req .cb-time { color: var(--text-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 .appt {
   position: absolute; z-index: 2;
   border-radius: 8px; padding: 5px 8px 4px 10px;
@@ -3659,6 +3672,31 @@ a:focus-visible,
 .enq-peek-more { font-size: 12.5px; color: var(--muted); padding-left: 12px; }
 
 .enq-list { display: flex; flex-direction: column; gap: 11px; }
+
+/* Booking requests: they pick a time, you approve */
+.req-banner { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 12px 10px 14px;
+  border-radius: 12px; font-size: 13.5px; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent, #38bdf8) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent, #38bdf8) 12%, var(--panel)); }
+.req-banner b { flex: 1; min-width: 0; font-weight: 650; }
+.req-banner-icon { display: grid; place-items: center; color: var(--accent, #38bdf8); flex: none; }
+.req-banner .btn { flex: none; }
+.breq-list { margin-top: 14px; display: flex; flex-direction: column; gap: 11px; }
+.modal .breq-list { margin-top: 0; }
+.breq { padding: 14px 16px; border: 1px solid var(--border); border-radius: 13px; background: var(--panel-2);
+  display: flex; flex-direction: column; gap: 6px; }
+.breq-top { display: flex; align-items: baseline; gap: 10px; }
+.breq-who { font-weight: 650; font-size: 14.5px; flex: 1; min-width: 0; }
+.breq-when { font-size: 13.5px; color: var(--text); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.breq-when svg { color: var(--accent, #38bdf8); flex: none; }
+.breq-what { font-size: 13px; color: var(--text-2); }
+.breq-note { font-size: 13px; color: var(--text-2); font-style: italic; }
+.breq-ok, .breq-clash { font-size: 12.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.breq-ok { color: var(--green, #22c55e); }
+.breq-clash { color: var(--amber, #f0b429); }
+.breq-clash b { color: var(--text); }
+.breq-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.breq-gap { flex: 1; }
 .enq { padding: 14px 16px; border: 1px solid var(--border); border-radius: 13px; background: var(--panel-2); }
 .enq.is-done { opacity: 0.62; }
 .enq-head { display: flex; align-items: baseline; gap: 10px; }

@@ -9,6 +9,7 @@ import { state, refreshLookups } from '../app.js';
 import { hoursForDate, describeRule, parseDayRules } from '../hours.js';
 import { bookableWindow, buildRoster } from '../roster.js';
 import { openInvites } from './invites.js';
+import { openBookingRequest } from './booking-requests.js';
 
 const PX_PER_MIN = 1.15;
 const SNAP = 15;
@@ -145,13 +146,17 @@ async function loadAndDraw(container) {
   const from = cal.view === 'day' ? cal.date : weekStart(cal.date);
   const to = cal.view === 'day' ? cal.date : addDaysStr(weekStart(cal.date), 6);
   const staffQ = cal.staffFilter ? `&staff_id=${cal.staffFilter}` : '';
-  const [appts, blocks, rosters] = await Promise.all([
+  const [appts, blocks, rosters, reqs] = await Promise.all([
     api.get(`/api/appointments?from=${from}&to=${to}${staffQ}`),
     api.get(`/api/time-blocks?from=${from}&to=${to}`),
     // Who is actually working, so a column can be shaded where its owner is not
     // in. Cheap and cached by the browser between navigations.
     api.get('/api/roster/patterns').catch(() => ({ rosters: {} })),
+    // Times clients have asked for and are waiting on a yes for, drawn where
+    // they would go so the owner can see what else is on that day.
+    api.get(`/api/booking-requests?from=${from}&to=${to}`).catch(() => ({ requests: [] })),
   ]);
+  cal.requests = (reqs.requests || []).filter((r) => !cal.staffFilter || r.staff_id === cal.staffFilter);
   cal.rosters = Object.fromEntries(
     Object.entries(rosters.rosters || {}).map(([id, rows]) => [id, buildRoster(rows)])
   );
@@ -341,6 +346,24 @@ function blockHtml(b) {
     </div>`;
 }
 
+/** A held time a client has asked for, waiting on the owner. Tap to answer it. */
+function requestHtml(r) {
+  const top = yFor(r.start_min);
+  const height = Math.max(18, (r.end_min - r.start_min) * PX_PER_MIN - 2);
+  const who = [r.first_name, r.last_name].filter(Boolean).join(' ') || 'Someone';
+  return `
+    <div class="cal-req" data-request="${r.id}" tabindex="0"
+      title="Booking request: ${esc(who)}, ${esc(r.service)}. Tap to accept or decline."
+      style="top:${top}px;height:${height}px">
+      <div class="cb-label">${icon('clock', 12)} Request · ${esc(who)}</div>
+      ${height < 36 ? '' : `<div class="cb-time">${esc(r.service)} · tap to answer</div>`}
+    </div>`;
+}
+
+function requestsForCol(date, staffId) {
+  return (cal.requests || []).filter((r) => r.date === date && (!staffId || r.staff_id === staffId));
+}
+
 /** Blocks that apply to one staff column on one date (null staff = everyone). */
 function blocksForCol(date, staffId) {
   return (cal.blocks || []).filter((b) => b.date === date && (!b.staff_id || !staffId || b.staff_id === staffId));
@@ -454,6 +477,7 @@ function dayGridHtml(staffList) {
         ${offHoursHtml(cal.date, s.id)}
         ${gridLinesHtml(height)}
         ${blocksForCol(cal.date, s.id).map(blockHtml).join('')}
+        ${requestsForCol(cal.date, s.id).map(requestHtml).join('')}
         ${isToday && nowMin >= gridStart() && nowMin <= gridEnd() ? `<div class="now-line" style="top:${yFor(nowMin)}px"></div>` : ''}
         ${appts.map((a) => apptHtml(a)).join('')}
       </div>`;
@@ -492,6 +516,7 @@ function weekGridHtml() {
         ${offHoursHtml(d)}
         ${gridLinesHtml(height)}
         ${blocksForCol(d, 0).map(blockHtml).join('')}
+        ${requestsForCol(d, 0).map(requestHtml).join('')}
         ${d === today && nowMin >= gridStart() && nowMin <= gridEnd() ? `<div class="now-line" style="top:${yFor(nowMin)}px"></div>` : ''}
         ${appts.map((a) => apptHtml(a, true)).join('')}
       </div>`;
@@ -634,6 +659,8 @@ function wireGrid(container, staffList) {
   // click empty slot → new appointment (or a blocked band → edit that block)
   scroll.addEventListener('click', (e) => {
     if (e.target.closest('.appt')) return;
+    const reqEl = e.target.closest('.cal-req');
+    if (reqEl) { openBookingRequest(reqEl.dataset.request, { onChange: redraw }); return; }
     const blockEl = e.target.closest('.cal-block');
     if (blockEl) {
       const block = cal.blocks.find((b) => b.id === Number(blockEl.dataset.block));

@@ -21,6 +21,7 @@ import {
   queueCancellationMessages, queueOwnerCancellation, cancelUrlFor, queueReminderNow,
   deliverMessage, processQueue, smsBalance, looksLikeEmail,
   requestOwnNumberCode, verifyOwnNumberCode, auNumber,
+  queueRequestMessage, queueOwnerRequestNotification,
 } from './notify.js';
 import { invoiceTotals, formatAbn } from './invoice-math.js';
 import {
@@ -32,6 +33,7 @@ import {
   createCheckout as createPayCheckout, verifyPayment as verifyPayPayment,
 } from './payments.js';
 import * as invites from './invites.js';
+import * as requests from './booking-requests.js';
 import { redeemHandoff, loginHost, clearFailures } from './central-login.js';
 import {
   requestReset, peekReset, consumeReset, forgetResets, maskEmail, FORGOT_REPLY,
@@ -734,6 +736,8 @@ export const EDITABLE_SETTINGS = new Set([
   // Consultation-first booking — see docs/09-consultation-first.md
   'consult_mode', 'consult_channel', 'consult_handle', 'consult_note',
   'invite_expiry_hours', 'invite_pay', 'invite_confirm',
+  // They pick a time, you approve — see docs/15-approve-bookings.md
+  'approve_bookings', 'request_expiry_hours',
   // What the owner's phone is allowed to interrupt them for.
   'push_new_booking', 'push_cancellation', 'push_payment_check',
   'push_daily_summary', 'push_summary_hour', 'push_enquiry',
@@ -2411,6 +2415,16 @@ route('POST', '/api/appointments', async ({ req }) => {
   if (held && !a.b.force) {
     throw Object.assign(httpError(409, 'A booking link you sent is holding this time'), {
       data: { invite: { id: held.id, client_name: held.client_name, status: held.status } },
+    });
+  }
+  // A client's request waiting on the owner's answer. Overridable, never silent.
+  const asked = requests.heldConflict(a.staffId, a.date, a.start, a.end);
+  if (asked && !a.b.force) {
+    throw Object.assign(httpError(409, 'A booking request is holding this time'), {
+      data: {
+        request: { id: asked.id },
+        conflict: { client_name: `${asked.first_name || 'Someone'} (booking request)`, start_min: asked.start_min },
+      },
     });
   }
   const info = db.prepare(
@@ -5624,6 +5638,9 @@ route('GET', '/api/public/info', async () => {
     },
     // Consultation-first: the booking page draws a "message us" card instead
     // of a slot picker. Sent always, so the page never has to guess.
+    // They pick a time, you approve: the page works exactly as normal, but the
+    // last button sends a request and the screen after it says so plainly.
+    approve: requests.approveMode(),
     consult: {
       mode: invites.consultMode(),
       channel: getSetting('consult_channel', 'instagram'),
@@ -5805,7 +5822,7 @@ function staffWindow(staffId, date) {
   return bookableWindow(date, rosterFor(staffId), hoursFor(date));
 }
 
-function freeSlotsFor(staffId, date, durationMin) {
+function freeSlotsFor(staffId, date, durationMin, { exceptRequestId = 0, ignoreLead = false } = {}) {
   // Not "is the salon open" but "is this person there" — the two are different
   // questions the moment a salon has more than one pair of hands.
   const hours = staffWindow(staffId, date);
@@ -5821,6 +5838,11 @@ function freeSlotsFor(staffId, date, durationMin) {
   // A slot the owner has already promised somebody in a consultation. Held
   // exactly like a block, and released by its own expiry — see src/invites.js.
   busy.push(...invites.heldSlotsFor(staffId, date));
+  // A time a client has asked for and the owner has not answered yet. Held
+  // the same way, so nobody else can take it while the owner decides.
+  // `exceptRequestId` is the request being accepted, which must not be in its
+  // own way.
+  busy.push(...requests.heldSlotsFor(staffId, date, { exceptId: exceptRequestId }));
 
   // "Now" in the business's own time zone, so a slot that has already passed
   // today is never offered (the server may run in UTC while the salon is in
@@ -5828,7 +5850,10 @@ function freeSlotsFor(staffId, date, durationMin) {
   // further out if the owner wants advance warning.
   const { date: todayLocal, min: nowMin } = bizNow();
   const isToday = date === todayLocal;
-  const leadMin = Math.max(0, Number(getSetting('booking_lead_min', '0')) || 0);
+  // The owner accepting a request is not a stranger booking at short notice:
+  // the notice rule protected them when it was asked for, and they are saying
+  // yes now with their eyes open.
+  const leadMin = ignoreLead ? 0 : Math.max(0, Number(getSetting('booking_lead_min', '0')) || 0);
   const earliest = nowMin + leadMin; // slots must start strictly after this today
 
   const slots = [];
@@ -6099,6 +6124,30 @@ route('POST', '/api/public/book', async ({ req }) => {
   // here rather than in the browser, because a bot never runs the browser half.
   const human = await verifyTurnstile(b.turnstile_token, clientIp(req));
   if (!human.ok) throw httpError(400, human.detail);
+  // "They pick a time, you approve": every check below still runs now, while
+  // the client is on the page to answer it, but what gets written is a request.
+  return placeOnlineBooking(b, { asRequest: requests.approveMode() });
+}, { auth: false });
+
+/**
+ * Everything a booking from the public page does, after the request has been
+ * read and the person on the other end checked.
+ *
+ * Shared by two callers, on purpose:
+ *   - the booking page itself — `asRequest` when the owner approves bookings,
+ *     which stops at the point a booking would be written and holds the time
+ *     as a request instead (src/booking-requests.js);
+ *   - the owner tapping Accept on that request — `fromRequest`, which puts the
+ *     booking as it was asked through exactly this code, so an accepted request
+ *     is the booking it would have been: same client record, consent record,
+ *     patch test, referral credit, confirmation and reminder.
+ *
+ * Accepting skips three things and only three: the minimum-notice rule (the
+ * owner is saying yes knowingly), taking payment online (there is nobody on a
+ * checkout page to pay), and the owner's own new-booking alert (they just made
+ * it).
+ */
+async function placeOnlineBooking(b, { asRequest = false, fromRequest = null } = {}) {
   // One or more services; the first is the appointment's primary service.
   const svc = resolveServices(b, { required: true });
   const service = svc.services[0];
@@ -6115,7 +6164,7 @@ route('POST', '/api/public/book', async ({ req }) => {
   // Reject a time that's already passed today, even if a stale page offered it.
   const leadMin = Math.max(0, Number(getSetting('booking_lead_min', '0')) || 0);
   if (b.date === todayLocal && start <= nowMin) throw httpError(400, 'That time has already passed — please pick a later time');
-  if (b.date === todayLocal && start < nowMin + leadMin) throw httpError(400, 'That time is too soon — please pick a later time');
+  if (!fromRequest && b.date === todayLocal && start < nowMin + leadMin) throw httpError(400, 'That time is too soon — please pick a later time');
 
   const first = str(b.client?.first_name, 100);
   const phone = str(b.client?.phone, 50);
@@ -6127,10 +6176,15 @@ route('POST', '/api/public/book', async ({ req }) => {
   // would send someone hunting for another slot that was never there.
   if (!isOpenDay(b.date)) throw httpError(409, "We're closed that day — please pick another date");
 
-  let staffId = Number(b.staff_id) || 0;
+  // Accepting: the request's own hold must not count against it, and the
+  // team member is the one whose time it has been holding.
+  const slotOpts = fromRequest ? { exceptRequestId: fromRequest.id, ignoreLead: true } : {};
+  let staffId = fromRequest ? fromRequest.staff_id : (Number(b.staff_id) || 0);
   if (staffId) {
-    if (!freeSlotsFor(staffId, b.date, duration).includes(start)) {
-      throw httpError(409, 'That time was just taken — please pick another slot');
+    if (!freeSlotsFor(staffId, b.date, duration, slotOpts).includes(start)) {
+      throw httpError(409, fromRequest
+        ? 'Something else is now in the diary at that time, so this request can\'t be booked as it is'
+        : 'That time was just taken — please pick another slot');
     }
   } else {
     const locationId = Number(b.location_id) || 0;
@@ -6221,13 +6275,53 @@ route('POST', '/api/public/book', async ({ req }) => {
     const pool = wantStaff
       ? [{ id: wantStaff }]
       : db.prepare('SELECT id FROM staff WHERE active = 1 ORDER BY id').all();
-    const pStaff = pool.find((m) => freeSlotsFor(m.id, wantDate, pSvc.duration_min).includes(wantStart))?.id;
+    const pStaff = pool.find((m) => freeSlotsFor(m.id, wantDate, pSvc.duration_min, slotOpts).includes(wantStart))?.id;
     if (!pStaff) {
       const err = httpError(409, 'That patch test time was just taken — please pick another');
       err.data = { needs: 'patch_test', patch_test: { ...gate.patch_test_needed, bookable: true, service: { id: pSvc.id, name: pSvc.name, duration_min: pSvc.duration_min }, deadline: dl, phone: getSetting('business_phone', '') } };
       throw err;
     }
     patchSlot = { service: pSvc, date: wantDate, start: wantStart, staffId: pStaff };
+  }
+
+  // ── A request, not a booking ──────────────────────────────────────────────
+  // Every check has passed. Hold the time, keep the booking as it was asked
+  // for, and tell both sides. No client record is created: a request the owner
+  // declines must not leave somebody in their client list.
+  if (asRequest) {
+    // They finished the page, so the "didn't finish booking" follow-up must not
+    // chase them while they wait for an answer.
+    db.prepare(
+      `UPDATE booking_attempts SET converted = 1
+        WHERE converted = 0 AND (client_id = ? OR (email != '' AND email = ?) OR (phone != '' AND phone = ?))`
+    ).run(client?.id || 0, email || '\u0000', phone || '\u0000');
+    const payload = {
+      ...b, staff_id: staffId, turnstile_token: undefined, pay_choice: undefined,
+      // Who the patch test was held with, so Accept books the same person.
+      patch: patchSlot ? { date: patchSlot.date, start_min: patchSlot.start, staff_id: patchSlot.staffId } : undefined,
+    };
+    const r = requests.create({
+      staffId, serviceIds: svc.ids, date: b.date, startMin: start, endMin: start + duration,
+      patch: patchSlot
+        ? { staffId: patchSlot.staffId, date: patchSlot.date, start: patchSlot.start, duration: patchSlot.service.duration_min }
+        : null,
+      clientId: client?.id || null, firstName: first, lastName: str(b.client?.last_name, 100),
+      email, phone, notes: str(b.notes, 1000), payload,
+    });
+    queueRequestMessage('request_received', r);
+    processQueue().catch(() => {});
+    notifyOwnerOfRequest(r).catch(() => {});
+    return {
+      requested: true,
+      request_id: r.id,
+      date: b.date, start_min: start, end_min: start + duration,
+      service: svc.services.map((x) => x.name).join(' + '),
+      staff: db.prepare('SELECT name FROM staff WHERE id = ?').get(staffId)?.name || '',
+      business_name: getSetting('business_name'),
+      patch_appointment: patchSlot
+        ? { date: patchSlot.date, start_min: patchSlot.start, service: patchSlot.service.name, duration_min: patchSlot.service.duration_min }
+        : null,
+    };
   }
 
   let newClient = false;
@@ -6342,7 +6436,7 @@ route('POST', '/api/public/book', async ({ req }) => {
   const wantsToPayNow = (mode === 'full' || mode === 'choice') && paymentRequired({ payChoice });
   const origin = str(b.origin, 300) || `http://localhost:${process.env.PORT || 4820}`;
 
-  if (wantsToPayNow && paymentsConfigured()) {
+  if (!fromRequest && wantsToPayNow && paymentsConfigured()) {
     try {
       // One line per service, so the customer can see what the total is made of.
       const items = svc.services.map((x) => ({ name: x.name, cents: x.price_cents }));
@@ -6361,7 +6455,7 @@ route('POST', '/api/public/book', async ({ req }) => {
       // arrive, and the salon still has the appointment in the diary.
       console.error('Checkout failed, booking continues unpaid:', err.message);
     }
-  } else if (!wantsToPayNow && mode === 'deposit' && depositCents > 0 && stripeConfigured()) {
+  } else if (!fromRequest && !wantsToPayNow && mode === 'deposit' && depositCents > 0 && stripeConfigured()) {
     try {
       const session = await createDepositCheckout({
         appointmentId: apptId, serviceName: serviceLabel, depositCents, origin, when: whenLabel(b.date, start),
@@ -6408,7 +6502,9 @@ route('POST', '/api/public/book', async ({ req }) => {
   // The owner is told separately: phone first, inbox only if that misses.
   // Not awaited and never able to throw — the booking is already made, and
   // Apple being slow must not turn a good booking into an error page.
-  notifyOwnerOfBooking(apptId, moved ? { movedFrom: { date: moved.from_date, start_min: moved.from_start_min } } : {}).catch(() => {});
+  if (!fromRequest) {
+    notifyOwnerOfBooking(apptId, moved ? { movedFrom: { date: moved.from_date, start_min: moved.from_start_min } } : {}).catch(() => {});
+  }
 
   const appt = db.prepare(`${APPT_SELECT} WHERE a.id = ?`).get(apptId);
   return {
@@ -6439,7 +6535,206 @@ route('POST', '/api/public/book', async ({ req }) => {
     // find they booked two has been tricked, however helpfully.
     patch_appointment: patchAppt,
   };
-}, { auth: false });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Booking requests: they pick a time, you approve. docs/15-approve-bookings.md
+// ─────────────────────────────────────────────────────────────────────────────
+
+const bookPageUrl = () => (publicUrl() ? `${publicUrl()}/book` : '');
+
+/** Names of the services a request asked for, in the order they were asked. */
+function requestServices(r) {
+  const ids = String(r.service_ids || '').split(',').map(Number).filter(Boolean);
+  if (!ids.length) return [];
+  const rows = db.prepare(
+    `SELECT id, name, duration_min, price_cents, price_type FROM services WHERE id IN (${ids.map(() => '?').join(',')})`
+  ).all(...ids);
+  const byId = new Map(rows.map((x) => [x.id, x]));
+  return ids.map((i) => byId.get(i)).filter(Boolean);
+}
+
+/**
+ * Anything else in the diary at the time a request is for. The time is held
+ * from the moment it is asked for, so this is normally empty — but the owner
+ * can book over a hold, and busy time read from their Google Calendar arrives
+ * every ten minutes. "Does this clash with anything?" is the question the owner
+ * is asking before they tap Accept, so it is answered on the request itself.
+ */
+function requestClashes(r) {
+  const out = [];
+  const appts = db.prepare(
+    `SELECT a.start_min, a.end_min, c.first_name, c.last_name FROM appointments a
+       LEFT JOIN clients c ON c.id = a.client_id
+      WHERE a.staff_id = ? AND a.date = ? AND a.status NOT IN ('cancelled', 'no_show')
+        AND a.start_min < ? AND a.end_min > ?`
+  ).all(r.staff_id, r.date, r.end_min, r.start_min);
+  for (const a of appts) {
+    out.push({ kind: 'appointment', start_min: a.start_min, end_min: a.end_min,
+      label: [a.first_name, a.last_name].filter(Boolean).join(' ') || 'Another appointment' });
+  }
+  const blocks = db.prepare(
+    `SELECT start_min, end_min, reason, source FROM time_blocks
+      WHERE date = ? AND (staff_id IS NULL OR staff_id = ?) AND start_min < ? AND end_min > ?`
+  ).all(r.date, r.staff_id, r.end_min, r.start_min);
+  for (const b of blocks) {
+    out.push({ kind: b.source === 'gcal' ? 'calendar' : 'blocked', start_min: b.start_min, end_min: b.end_min,
+      label: b.source === 'gcal' ? 'Busy in your Google Calendar' : (b.reason || 'Blocked out') });
+  }
+  return out;
+}
+
+/** The owner's view of one request. */
+function requestView(r) {
+  const services = requestServices(r);
+  const known = r.client_id
+    ? db.prepare(
+      "SELECT COUNT(*) AS n FROM appointments WHERE client_id = ? AND status NOT IN ('cancelled', 'no_show')"
+    ).get(r.client_id).n
+    : null;
+  return {
+    id: r.id, status: r.status,
+    date: r.date, start_min: r.start_min, end_min: r.end_min,
+    staff_id: r.staff_id,
+    staff_name: db.prepare('SELECT name FROM staff WHERE id = ?').get(r.staff_id)?.name || '',
+    services: services.map((x) => ({ id: x.id, name: x.name, duration_min: x.duration_min, price_cents: x.price_cents })),
+    service: services.map((x) => x.name).join(' + '),
+    price_cents: services.reduce((n, x) => n + (x.price_cents || 0), 0),
+    patch: r.patch_date ? { date: r.patch_date, start_min: r.patch_start_min, end_min: r.patch_end_min } : null,
+    first_name: r.first_name, last_name: r.last_name, email: r.email, phone: r.phone, notes: r.notes,
+    // A stranger or somebody who already comes in, and how often.
+    known: r.client_id ? { id: r.client_id, visits: known || 0 } : null,
+    clashes: r.status === 'pending' ? requestClashes(r) : [],
+    appointment_id: r.appointment_id || null,
+    decline_note: r.decline_note,
+    created_at: r.created_at, expires_at: r.expires_at, decided_at: r.decided_at,
+  };
+}
+
+/**
+ * Retire requests nobody answered in time, and tell each client once. Run on
+ * the minute tick and before anything reads the list.
+ */
+export function expireBookingRequests() {
+  const { date: today, min: nowMin } = bizNow();
+  const gone = requests.expireStale((d, m) => d < today || (d === today && m <= nowMin));
+  for (const r of gone) queueRequestMessage('request_expired', r, { bookUrl: bookPageUrl() });
+  if (gone.length) processQueue().catch(() => {});
+  return gone.length;
+}
+
+/**
+ * "Ava would like Thursday 2pm." Phone first, inbox only if the phone did not
+ * get it — the same rule, and the same switch, as a new booking. A request
+ * needs an answer, so an owner who never hears about it is worse off than one
+ * who hears twice.
+ */
+async function notifyOwnerOfRequest(r) {
+  let sent = 0;
+  if (wantsPush('booking')) {
+    try {
+      let timer;
+      const gaveUp = new Promise((resolve) => {
+        timer = setTimeout(() => resolve({ sent: 0, skipped: 'apns timed out' }), OWNER_PUSH_WAIT_MS);
+        if (typeof timer.unref === 'function') timer.unref();
+      });
+      const who = [r.first_name, r.last_name].filter(Boolean).join(' ') || 'Someone';
+      const what = requestServices(r).map((x) => x.name).join(' + ');
+      const out = await Promise.race([pushToOwner({
+        title: 'Booking request',
+        body: `${who} would like ${what || 'an appointment'} on ${r.date} at ${clock(r.start_min)}. Tap to accept or decline.`,
+        threadId: 'requests',
+        collapseId: `request-${r.id}`,
+        data: { kind: 'booking_request', request_id: r.id, date: r.date },
+      }), gaveUp]);
+      clearTimeout(timer);
+      sent = Number(out && out.sent) || 0;
+    } catch {
+      sent = 0;
+    }
+  }
+  if (sent > 0) return { channel: 'push', sent };
+  queueOwnerRequestNotification(r, { appUrl: publicUrl() ? `${publicUrl()}/#/dashboard` : '' });
+  processQueue().catch(() => {});
+  return { channel: 'email', sent: 0 };
+}
+
+/** The owner's list: waiting ones first, soonest first. `from`/`to` for the calendar. */
+route('GET', '/api/booking-requests', async ({ query }) => {
+  expireBookingRequests();
+  const all = String(query.get('all') || '') === '1';
+  const from = query.get('from'), to = query.get('to');
+  const conds = [], args = [];
+  if (!all) conds.push("status = 'pending'");
+  if (isDateStr(from)) { conds.push('date >= ?'); args.push(from); }
+  if (isDateStr(to)) { conds.push('date <= ?'); args.push(to); }
+  const rows = db.prepare(
+    `SELECT * FROM booking_requests ${conds.length ? `WHERE ${conds.join(' AND ')}` : ''}
+      ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, date, start_min LIMIT 300`
+  ).all(...args);
+  return {
+    requests: rows.map(requestView),
+    pending_count: db.prepare("SELECT COUNT(*) AS n FROM booking_requests WHERE status = 'pending'").get().n,
+    approve: requests.approveMode(),
+  };
+});
+
+/** What to say when a request is no longer waiting. */
+function settledMessage(status) {
+  return {
+    accepted: 'That request has already been accepted',
+    declined: 'That request has already been declined',
+    expired: 'That request ran out of time and its slot was released',
+    deciding: 'That request is being answered already',
+  }[status] || 'That request is no longer waiting';
+}
+
+/**
+ * Accept: the booking exactly as it was asked for, through the same code as
+ * every other online booking. The client gets the ordinary confirmation and
+ * reminder from that code; nothing extra is sent from here.
+ */
+route('POST', '/api/booking-requests/:id/accept', async ({ params }) => {
+  expireBookingRequests();
+  const r = requests.byId(params.id);
+  if (!r) throw httpError(404, 'That request no longer exists');
+  if (r.status !== 'pending') throw httpError(409, settledMessage(r.status));
+  if (!requests.claimForDecision(r.id)) throw httpError(409, settledMessage('deciding'));
+  let out;
+  try {
+    let payload = {};
+    try { payload = JSON.parse(r.payload || '{}'); } catch { payload = {}; }
+    out = await placeOnlineBooking(payload, { fromRequest: r });
+  } catch (err) {
+    requests.release(r.id);
+    // The checks the client passed when they asked are run again, and these
+    // two can fail for reasons that are nobody's fault. Said in the owner's
+    // terms, not the client's.
+    if (err.data?.needs === 'consent') {
+      throw httpError(409, 'The consent wording for this service changed after they asked. Decline this one and ask them to book again, so they can agree to the new wording.');
+    }
+    if (err.data?.needs === 'patch_test') {
+      throw httpError(409, "The patch test time they picked can't be booked any more. Decline this one and ask them to choose again.");
+    }
+    throw err;
+  }
+  requests.markAccepted(r.id, out.appointment_id);
+  return { ok: true, appointment_id: out.appointment_id, date: out.date, start_min: out.start_min };
+});
+
+/** Decline, with an optional line from the owner. The client is told either way. */
+route('POST', '/api/booking-requests/:id/decline', async ({ req, params }) => {
+  const b = checkBody(await readJson(req).catch(() => ({})), { note: s.str(600) });
+  expireBookingRequests();
+  const r = requests.byId(params.id);
+  if (!r) throw httpError(404, 'That request no longer exists');
+  if (r.status !== 'pending') throw httpError(409, settledMessage(r.status));
+  if (!requests.claimForDecision(r.id)) throw httpError(409, settledMessage('deciding'));
+  requests.markDeclined(r.id, str(b.note || '', 600));
+  queueRequestMessage('request_declined', requests.byId(r.id), { bookUrl: bookPageUrl() });
+  processQueue().catch(() => {});
+  return { ok: true };
+});
 
 /**
  * Back from a hosted checkout — did it actually get paid?

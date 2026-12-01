@@ -697,6 +697,47 @@ function migrate() {
     CREATE INDEX IF NOT EXISTS idx_invites_status ON booking_invites(status);
   `);
 
+  // ── Booking requests: they pick a time, you approve ───────────────────────
+  // docs/15-approve-bookings.md. A held time and the booking as it was asked
+  // for, waiting for the owner's Accept. Its own table for the same reason as
+  // booking_invites: only an ACCEPTED request has an appointment behind it.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS booking_requests (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      -- pending|deciding|accepted|declined|expired. Only 'accepted' has an
+      -- appointment behind it; 'deciding' is the moment between a tap on
+      -- Accept and the booking existing, so a double tap cannot book twice.
+      status          TEXT NOT NULL DEFAULT 'pending',
+      staff_id        INTEGER NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
+      service_ids     TEXT NOT NULL DEFAULT '',     -- csv, first is primary
+      date            TEXT NOT NULL,                -- YYYY-MM-DD
+      start_min       INTEGER NOT NULL,
+      end_min         INTEGER NOT NULL,
+      -- The patch test the booking needs first, held alongside it.
+      patch_staff_id  INTEGER,
+      patch_date      TEXT NOT NULL DEFAULT '',
+      patch_start_min INTEGER,
+      patch_end_min   INTEGER,
+      -- Who asked. A client record is matched if one exists, never created:
+      -- a declined request must not leave somebody in the client list.
+      client_id       INTEGER REFERENCES clients(id) ON DELETE SET NULL,
+      first_name      TEXT NOT NULL DEFAULT '',
+      last_name       TEXT NOT NULL DEFAULT '',
+      email           TEXT NOT NULL DEFAULT '',
+      phone           TEXT NOT NULL DEFAULT '',
+      notes           TEXT NOT NULL DEFAULT '',
+      -- The booking exactly as asked for, put through the booking route on Accept.
+      payload         TEXT NOT NULL DEFAULT '{}',
+      appointment_id  INTEGER REFERENCES appointments(id) ON DELETE SET NULL,
+      decline_note    TEXT NOT NULL DEFAULT '',
+      created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+      expires_at      TEXT NOT NULL DEFAULT '',
+      decided_at      TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS idx_breq_slot ON booking_requests(date, staff_id);
+    CREATE INDEX IF NOT EXISTS idx_breq_status ON booking_requests(status);
+  `);
+
   // ── Special requests ──────────────────────────────────────────────────────
   // "Can you do Tuesday at seven?" when Tuesday at seven is not on the page.
   // Not the waitlist: that matches a freed slot automatically and only for a
@@ -1244,6 +1285,11 @@ const DEFAULT_SETTINGS = {
   consult_note: '',               // the salon's own words, shown on /book
   // How long a held slot waits for an answer before releasing itself.
   invite_expiry_hours: '48',
+  // ── They pick a time, you approve (docs/15-approve-bookings.md) ───────────
+  // OFF by default: bookings go straight in, exactly as before.
+  approve_bookings: '0',
+  // How long a request holds its time while it waits for Accept or Decline.
+  request_expiry_hours: '48',
   // checkout → Stripe/Square hosted checkout, confirmed by the provider
   // link     → a payment link; the client opens it, pays, and says so
   // none     → no payment step

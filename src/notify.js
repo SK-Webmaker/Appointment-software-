@@ -585,6 +585,134 @@ export function queueOwnerNotification(apptId, { movedFrom = null } = {}) {
   insMessage().run(a.id, a.client_id || null, 'email', 'owner_new_booking', to, copy.subject, copy.body, copy.html, localStamp());
 }
 
+// ── Booking requests: they pick a time, you approve ─────────────────────────
+// docs/15-approve-bookings.md. A request has no appointment behind it until the
+// owner accepts it, so these read the request row rather than apptContext().
+// Accept itself sends nothing from here: the booking it creates gets the same
+// confirmation and reminder as every other booking.
+
+function requestContext(r) {
+  const ids = String(r.service_ids || '').split(',').map(Number).filter(Boolean);
+  const rows = ids.length
+    ? db.prepare(`SELECT id, name FROM services WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids)
+    : [];
+  const names = new Map(rows.map((x) => [x.id, x.name]));
+  return {
+    service: ids.map((i) => names.get(i)).filter(Boolean).join(' + ') || 'your appointment',
+    staff: db.prepare('SELECT name FROM staff WHERE id = ?').get(r.staff_id)?.name || '',
+    when: `${fmtDate(r.date)} at ${fmtTime(r.start_min)}`,
+  };
+}
+
+function requestCopy(kind, r, { bookUrl = '' } = {}) {
+  const c = requestContext(r);
+  const biz = getSetting('business_name', 'us');
+  const phone = getSetting('business_phone', '');
+  const phoneLine = phone ? ` · ${phone}` : '';
+  const name = r.first_name || 'there';
+  const who = c.staff ? ` with ${c.staff}` : '';
+  const details = [['Service', c.service], ['With', c.staff], ['When', c.when]];
+  if (kind === 'request_received') {
+    return {
+      subject: `Request received: ${c.service} on ${fmtDate(r.date)}`,
+      body: `Hi ${name},\n\nThanks! Your request for ${c.service}${who} on ${c.when} is with ${biz}.`
+        + ' Your time is held while they confirm it, and we\'ll message you as soon as they do.'
+        + `\n\nIt isn't booked until then.\n\n${biz}${phoneLine}`,
+      html: renderEmail({
+        heading: 'Request received',
+        greeting: `Hi ${name},`,
+        paragraphs: [
+          `Thanks! Your request is with ${biz}. Your time is held while they confirm it, and we'll message you as soon as they do.`,
+          "It isn't booked until then.",
+        ],
+        details,
+      }),
+    };
+  }
+  if (kind === 'request_declined') {
+    const note = String(r.decline_note || '').trim();
+    return {
+      subject: `About your request for ${fmtDate(r.date)}`,
+      body: `Hi ${name},\n\nSorry, ${biz} can't do ${c.service} on ${c.when}.`
+        + (note ? `\n\n"${note}"` : '')
+        + (bookUrl ? `\n\nYou're welcome to pick another time: ${bookUrl}` : '')
+        + `\n\n${biz}${phoneLine}`,
+      html: renderEmail({
+        heading: "We can't do that time",
+        greeting: `Hi ${name},`,
+        paragraphs: [
+          `Sorry, ${biz} can't do ${c.service} on ${c.when}.`,
+          ...(note ? [`"${note}"`] : []),
+          ...(bookUrl ? ["You're welcome to pick another time."] : []),
+        ],
+        ...(bookUrl ? { cta: { label: 'Pick another time', url: bookUrl } } : {}),
+      }),
+    };
+  }
+  // request_expired
+  return {
+    subject: `About your request for ${fmtDate(r.date)}`,
+    body: `Hi ${name},\n\nSorry, ${biz} wasn't able to confirm ${c.service} on ${c.when} in time, so that time has been released.`
+      + (bookUrl ? `\n\nYou're welcome to pick another time: ${bookUrl}` : '')
+      + `\n\n${biz}${phoneLine}`,
+    html: renderEmail({
+      heading: "We couldn't confirm in time",
+      greeting: `Hi ${name},`,
+      paragraphs: [
+        `Sorry, ${biz} wasn't able to confirm ${c.service} on ${c.when} in time, so that time has been released.`,
+        ...(bookUrl ? ["You're welcome to pick another time."] : []),
+      ],
+      ...(bookUrl ? { cta: { label: 'Pick another time', url: bookUrl } } : {}),
+    }),
+  };
+}
+
+/**
+ * Tell the client where their request stands: received, declined, or not
+ * answered in time. Same channels as a booking confirmation, so a business
+ * that confirms by text tells people about their request by text too.
+ */
+export function queueRequestMessage(kind, r, { bookUrl = '' } = {}) {
+  if (!r || !['request_received', 'request_declined', 'request_expired'].includes(kind)) return 0;
+  const copy = requestCopy(kind, r, { bookUrl });
+  const ins = insMessage();
+  const now = localStamp();
+  let n = 0;
+  for (const [channel, to] of channelsFor('confirmation', r.email, r.phone)) {
+    ins.run(null, r.client_id || null, channel, kind, to, copy.subject, copy.body, channel === 'email' ? copy.html : '', now);
+    n++;
+  }
+  return n;
+}
+
+/**
+ * The owner's inbox copy of a new request, for when their phone did not get
+ * the alert. Always email, like the new-booking alert.
+ */
+export function queueOwnerRequestNotification(r, { appUrl = '' } = {}) {
+  if (getSetting('owner_notify_enabled', '1') !== '1') return;
+  const to = getSetting('business_email', '');
+  if (!to || !r) return;
+  const c = requestContext(r);
+  const clientName = [r.first_name, r.last_name].filter(Boolean).join(' ') || 'Someone';
+  const contact = [r.phone, r.email].filter(Boolean).join(' · ');
+  const subject = `Booking request: ${clientName}, ${c.service} on ${fmtDate(r.date)}`;
+  const body = `New booking request\n\n${clientName}\n${c.service}${c.staff ? ` with ${c.staff}` : ''}\n${c.when}`
+    + (contact ? `\nContact: ${contact}` : '')
+    + (r.notes ? `\nNotes: ${r.notes}` : '')
+    + `\n\nThe time is held for them. Accept or decline it in Kairo${appUrl ? `: ${appUrl}` : ''}.`
+    + `\n${getSetting('business_name', '')}`;
+  const html = renderEmail({
+    heading: 'New booking request',
+    paragraphs: [`${clientName} would like to book. The time is held for them until you accept or decline.`],
+    details: [['Customer', clientName], ['Contact', contact], ['Service', c.service], ['With', c.staff], ['When', c.when],
+      ...(r.notes ? [['Notes', r.notes]] : [])],
+    ...(appUrl ? { cta: { label: 'Accept or decline', url: appUrl } } : {}),
+    footNote: 'You get these because new-booking alerts are on (Settings → Messages → Notifications).',
+  });
+  insMessage().run(null, r.client_id || null, 'email', 'owner_booking_request', to, subject, body, html, localStamp());
+}
+
 /**
  * Queue a payment receipt (sent immediately) for whichever appointment an
  * invoice is linked to. amountCents is the amount of THIS payment;

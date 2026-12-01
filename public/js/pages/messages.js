@@ -73,7 +73,7 @@ export async function renderMessages(container) {
     confirmation: 'Confirmation', reminder: 'Reminder', receipt: 'Receipt',
     reschedule: 'Time changed', cancellation: 'Cancellation',
     owner_cancellation: 'Cancellation alert',
-    review_request: 'Review request', owner_new_booking: 'New booking alert', test: 'Test',
+    review_request: 'Review request', owner_new_booking: 'New booking alert', owner_booking_request: 'Booking request alert', request_received: 'Request received', request_declined: 'Request declined', request_expired: 'Request not confirmed', test: 'Test',
     ...EARNED_LABEL,
   };
   const STATUS_CHIP = {
