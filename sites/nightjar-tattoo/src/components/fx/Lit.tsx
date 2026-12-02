@@ -56,7 +56,7 @@ function Word({
 }) {
   const o = useTransform(p, range, [dim, 1]);
   return (
-    <motion.span aria-hidden="true" className="inline-block" style={still ? {} : { opacity: o }}>
+    <motion.span aria-hidden="true" className="inline-block" style={{ opacity: still ? 1 : o }}>
       {children}
       {" "}
     </motion.span>
