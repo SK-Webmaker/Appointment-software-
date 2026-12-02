@@ -372,6 +372,11 @@ const MUTATIONS = {
     find: 'return placeOnlineBooking(b, { asRequest: requests.approveMode() });',
     replace: 'return placeOnlineBooking(b, { asRequest: false });',
   },
+  'service-photo-any-bytes': {
+    file: 'src/api.js', suites: ['service-photos'],
+    find: "if (!bytes.length || !magic.every((b, i) => bytes[i] === b)) throw httpError(400, \"That file doesn't look like a photo\");",
+    replace: '',
+  },
   'unknown-fields-accepted': {
     file: 'src/validate.js', suites: ['public-booking', 'settings'],
     find: 'if (!(key in schema)) throw httpError(400, `Unexpected field: ${path}${key}`);',

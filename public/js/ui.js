@@ -445,3 +445,37 @@ export async function shareLink(url, title = '') {
   }
   return (await copyText(url)) ? 'copied' : 'failed';
 }
+
+/**
+ * A photo from the camera roll, made small enough to send: at most 900px on
+ * its longest side, as a JPEG. Done in the browser so a 4 MB phone photo goes
+ * up as about 100 KB and the booking page stays quick on mobile data.
+ */
+export async function shrinkPhoto(file, max = 900) {
+  if (!/^image\//.test(file.type || 'image/')) throw new Error('Choose a photo from your camera roll or computer');
+  // Read as a data: URI rather than a blob: URL — the app's content security
+  // policy allows data: images (logos already work that way) and not blob:.
+  const url = await new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new Error("That photo couldn't be read. Try another one."));
+    r.readAsDataURL(file);
+  });
+  {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error("That photo couldn't be opened. Try a JPEG or PNG."));
+      i.src = url;
+    });
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; // a transparent PNG would otherwise turn black as a JPEG
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.84);
+  }
+}

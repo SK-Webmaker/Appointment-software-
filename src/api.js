@@ -879,6 +879,9 @@ const SERVICE_SCHEMA = {
   duration_min: s.num({ min: 1, max: 1440 }), price: s.num({ min: 0, max: 1_000_000 }),
   price_cents: s.num({ min: 0, max: 100_000_000 }),
   price_type: s.oneOf(['fixed', 'from', 'free']), description: s.str(1000), active: s.bool(),
+  // A data: URI to set the service's photo, or '' to remove it. Omitted means
+  // leave it as it is.
+  photo: s.str(3_000_000),
 };
 const INVOICE_ITEM_SCHEMA = {
   id: s.num(), invoice_id: s.num(),
@@ -1766,10 +1769,40 @@ function serviceBody(b) {
   return [name, str(b.category, 100) || 'General', duration, cents, priceType, str(b.description, 1000)];
 }
 
+/**
+ * Set or clear a service's photo. `photo` is a data: URI from the editor (the
+ * browser has already shrunk it), '' to remove it, or undefined to leave it.
+ * Only real JPEG, PNG or WebP bytes are kept: the picture is served to anyone
+ * who opens the booking page, so it is checked as an image, not trusted as one.
+ */
+const SERVICE_PHOTO_TYPES = { 'image/jpeg': [0xff, 0xd8, 0xff], 'image/png': [0x89, 0x50, 0x4e, 0x47], 'image/webp': [0x52, 0x49, 0x46, 0x46] };
+const SERVICE_PHOTO_MAX_BYTES = 1_500_000;
+function setServicePhoto(serviceId, photo) {
+  if (photo === undefined || photo === null) return;
+  if (photo === '') {
+    db.prepare('DELETE FROM service_photos WHERE service_id = ?').run(serviceId);
+    db.prepare("UPDATE services SET photo_v = '' WHERE id = ?").run(serviceId);
+    return;
+  }
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(photo));
+  if (!m) throw httpError(400, 'That photo needs to be a JPEG, PNG or WebP image');
+  const bytes = Buffer.from(m[2], 'base64');
+  const magic = SERVICE_PHOTO_TYPES[m[1]];
+  if (!bytes.length || !magic.every((b, i) => bytes[i] === b)) throw httpError(400, "That file doesn't look like a photo");
+  if (bytes.length > SERVICE_PHOTO_MAX_BYTES) throw httpError(400, 'That photo is too large. Try a smaller one.');
+  db.prepare(
+    `INSERT INTO service_photos (service_id, mime, data, updated_at) VALUES (?, ?, ?, datetime('now'))
+     ON CONFLICT(service_id) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`
+  ).run(serviceId, m[1], bytes);
+  db.prepare('UPDATE services SET photo_v = ? WHERE id = ?').run(crypto.randomBytes(5).toString('hex'), serviceId);
+}
+
 route('POST', '/api/services', async ({ req }) => {
+  const b = await readJson(req);
   const info = db.prepare(
     'INSERT INTO services (name, category, duration_min, price_cents, price_type, description) VALUES (?, ?, ?, ?, ?, ?)'
-  ).run(...serviceBody(await readJson(req)));
+  ).run(...serviceBody(b));
+  setServicePhoto(Number(info.lastInsertRowid), b.photo);
   return db.prepare('SELECT * FROM services WHERE id = ?').get(info.lastInsertRowid);
 });
 
@@ -1780,6 +1813,7 @@ route('PUT', '/api/services/:id', async ({ req, params }) => {
   db.prepare(
     'UPDATE services SET name = ?, category = ?, duration_min = ?, price_cents = ?, price_type = ?, description = ?, active = ? WHERE id = ?'
   ).run(...serviceBody(b), b.active === undefined ? existing.active : (b.active ? 1 : 0), params.id);
+  setServicePhoto(Number(params.id), b.photo);
   return db.prepare('SELECT * FROM services WHERE id = ?').get(params.id);
 });
 
@@ -5657,7 +5691,7 @@ route('GET', '/api/public/info', async () => {
       gallery: safeGallery(getSetting('brand_gallery', '')),
       tagline: getSetting('brand_tagline', ''),
     },
-    services: db.prepare('SELECT id, name, category, duration_min, price_cents, price_type, description FROM services WHERE active = 1 ORDER BY category, name').all(),
+    services: db.prepare('SELECT id, name, category, duration_min, price_cents, price_type, description, photo_v FROM services WHERE active = 1 ORDER BY category, name').all(),
     // Each member carries the dates they are actually rostered for, so the date
     // strip can drop the days the chosen stylist doesn't work instead of
     // offering a Tuesday that turns out to have no times on it.
@@ -7004,6 +7038,27 @@ route('GET', '/api/public/brand', async () => ({
  * by Gmail and Outlook — so an email has to point at a URL instead. Public by
  * design: it is the same logo already on the booking page.
  */
+/**
+ * A service's photo, for the booking page. Public by design: it is shown to
+ * anyone choosing a service. Cached hard, because the page asks for it with
+ * ?v=<photo_v> and a new photo gets a new v.
+ */
+route('GET', '/api/public/service-photo/:id', async ({ res, params }) => {
+  const row = db.prepare(
+    'SELECT mime, data FROM service_photos WHERE service_id = ?'
+  ).get(Number(params.id) || 0);
+  if (!row) throw httpError(404, 'No photo');
+  const bytes = Buffer.from(row.data);
+  res.writeHead(200, {
+    'Content-Type': row.mime,
+    'Content-Length': bytes.length,
+    'Cache-Control': 'public, max-age=604800',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; sandbox", // it is an image, never a document
+  });
+  res.end(bytes);
+}, { auth: false });
+
 route('GET', '/api/public/logo', async ({ res }) => {
   const raw = getSetting('brand_logo', '');
   const m = /^data:(image\/[a-z+.-]{1,20});base64,([A-Za-z0-9+/=\s]+)$/i.exec(raw || '');

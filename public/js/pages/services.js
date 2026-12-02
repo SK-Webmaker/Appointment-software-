@@ -1,4 +1,5 @@
 // Services: category-grouped catalogue, add/edit, CSV import/export.
+import { shrinkPhoto } from '../ui.js';
 import { api } from '../api.js';
 import { esc, icon, money, priceLabel, openModal, confirmDialog, toast, downloadText } from '../ui.js';
 import { runImportWizard } from '../import.js';
@@ -34,6 +35,7 @@ export async function renderServices(container) {
         ${(gated.get(s.id) || []).includes('patch_test') ? '<span class="chip">Patch test</span>' : ''}
         ${(gated.get(s.id) || []).includes('consent') ? '<span class="chip">Consent</span>' : ''}
         ${s.active ? '' : '<span class="chip">Archived</span>'}
+        ${s.photo_v ? `<span class="chip">${icon('upload', 12)} Photo</span>` : ''}
       </div>
     </div>`;
 
@@ -113,6 +115,20 @@ async function openServiceModal({ service = null, cats = [], onSaved } = {}) {
             <input type="checkbox" name="active" ${!s || s.active ? 'checked' : ''} class="chk"> Bookable online</label></div>
         <div class="field span2"><label>Description</label>
           <textarea name="description" placeholder="Shown to clients on your booking page">${esc(s?.description || '')}</textarea></div>
+        <div class="field span2"><label>Photo</label>
+          <div class="svc-photo-row">
+            <div class="svc-photo-box" id="svc-photo-box">${s?.photo_v
+    ? `<img src="/api/public/service-photo/${s.id}?v=${esc(s.photo_v)}" alt="">` : icon('upload', 20)}</div>
+            <div class="svc-photo-side">
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn small" id="svc-photo-pick">${s?.photo_v ? 'Change photo' : 'Add a photo'}</button>
+                <button type="button" class="btn small" id="svc-photo-clear" ${s?.photo_v ? '' : 'hidden'}>Remove</button>
+              </div>
+              <div class="hint">Shown next to this service on your booking page, so clients can see
+                what they're booking. A square photo of your work looks best.</div>
+            </div>
+          </div>
+          <input type="file" accept="image/*" id="svc-photo-file" hidden></div>
 
         <div class="field span2" style="border-top:1px solid var(--border);padding-top:14px;margin-top:2px">
           <label>Before this can be booked</label>
@@ -167,6 +183,30 @@ async function openServiceModal({ service = null, cats = [], onSaved } = {}) {
   toggleReq('req_patch', '#req-months-field');
   toggleReq('req_consent', '#req-consent-field');
 
+  // The photo. undefined = unchanged, '' = remove, a data: URI = the new one,
+  // already shrunk here so a 4 MB phone photo goes up as ~100 KB.
+  let photo;
+  const photoFile = m.querySelector('#svc-photo-file');
+  const photoBox = m.querySelector('#svc-photo-box');
+  m.querySelector('#svc-photo-pick').onclick = () => photoFile.click();
+  photoFile.addEventListener('change', async () => {
+    const f = photoFile.files[0];
+    if (!f) return;
+    try {
+      photo = await shrinkPhoto(f);
+      photoBox.innerHTML = `<img src="${photo}" alt="">`;
+      m.querySelector('#svc-photo-pick').textContent = 'Change photo';
+      m.querySelector('#svc-photo-clear').hidden = false;
+    } catch (err) { toast(err.message, 'err'); }
+    photoFile.value = '';
+  });
+  m.querySelector('#svc-photo-clear').onclick = () => {
+    photo = '';
+    photoBox.innerHTML = icon('upload', 20);
+    m.querySelector('#svc-photo-pick').textContent = 'Add a photo';
+    m.querySelector('#svc-photo-clear').hidden = true;
+  };
+
   m.querySelector('#svc-save').onclick = async () => {
     const fd = new FormData(m.querySelector('#svc-form'));
     const priceType = fd.get('price_type') || 'fixed';
@@ -176,6 +216,7 @@ async function openServiceModal({ service = null, cats = [], onSaved } = {}) {
       price: priceType === 'free' ? 0 : fd.get('price'), price_type: priceType,
       description: fd.get('description'), active: fd.get('active') === 'on',
     };
+    if (photo !== undefined) payload.photo = photo;
     if (!payload.name.trim()) { toast('Service name is required', 'err'); return; }
     if (priceType !== 'free' && payload.price === '') { toast('Enter a price, or switch to Free', 'err'); return; }
     const wantsConsent = fd.get('req_consent') === 'on';

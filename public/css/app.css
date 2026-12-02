@@ -3673,6 +3673,22 @@ a:focus-visible,
 
 .enq-list { display: flex; flex-direction: column; gap: 11px; }
 
+/* Gallery editor (Settings → Booking page appearance) */
+.gal-edit { display: flex; gap: 8px; flex-wrap: wrap; }
+.gal-edit:empty { display: none; }
+.gal-item { position: relative; width: 76px; height: 76px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+.gal-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gal-x { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; border: 0;
+  display: grid; place-items: center; background: rgba(0,0,0,0.65); color: #fff; cursor: pointer; }
+
+/* Service photo in the service editor */
+.svc-photo-row { display: flex; align-items: flex-start; gap: 14px; }
+.svc-photo-box { flex: none; width: 84px; height: 84px; border-radius: 12px; overflow: hidden;
+  display: grid; place-items: center; color: var(--muted);
+  border: 1px dashed var(--border); background: var(--panel-2); }
+.svc-photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.svc-photo-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+
 /* Booking requests: they pick a time, you approve */
 .req-banner { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 12px 10px 14px;
   border-radius: 12px; font-size: 13.5px; color: var(--text);

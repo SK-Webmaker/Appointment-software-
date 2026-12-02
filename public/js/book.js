@@ -799,18 +799,25 @@ function renderServiceStep() {
     ${headHtml({ cover: !state.location })}${pageTabsHtml()}${stepsHtml()}
     ${state.location ? `<button class="bk-back" id="back-loc">${icon('chevL', 14)} ${esc(state.location.name)}</button>` : ''}
     ${referralHtml()}
+    ${(state.info.brand?.gallery || []).length ? `
+      <div class="brand-gallery">${state.info.brand.gallery.map((src, i) =>
+    `<img src="${esc(src)}" alt="Our work ${i + 1}" data-gal="${i}" style="cursor:zoom-in">`).join('')}</div>` : ''}
     <div class="bk-section-title">Choose your services</div>
     <div class="bk-hint">Add as many as you like. Tap to select.</div>
     ${cats.map((cat) => `
       <div class="bk-cat">${esc(cat)}</div>
       ${state.info.services.filter((s) => s.category === cat).map((s) => `
-        <button class="bk-option svc-pick ${chosen.has(s.id) ? 'picked' : ''}" data-id="${s.id}">
+        <button class="bk-option svc-pick ${chosen.has(s.id) ? 'picked' : ''} ${s.photo_v ? 'has-photo' : ''}" data-id="${s.id}">
           <div class="svc-check">${icon('check', 14)}</div>
-          <div style="flex:1">
+          <div style="flex:1;min-width:0">
             <div class="o-name">${esc(s.name)}</div>
             <div class="o-sub">${s.duration_min} min${s.description ? ` · ${esc(s.description)}` : ''}</div>
+            ${s.photo_v ? `<div class="o-price o-price-under">${priceLabel(s)}</div>` : ''}
           </div>
-          <div class="o-price">${priceLabel(s)}</div>
+          ${s.photo_v
+    ? `<img class="svc-photo" src="/api/public/service-photo/${s.id}?v=${esc(s.photo_v)}" alt="${esc(s.name)}"
+              loading="lazy" data-zoom="${s.id}">`
+    : `<div class="o-price">${priceLabel(s)}</div>`}
         </button>`).join('')}`).join('')}
     <div style="height:76px"></div>
     <div class="bk-cartbar" id="cartbar" style="${state.services.length ? '' : 'display:none'}">
@@ -837,8 +844,15 @@ function renderServiceStep() {
   };
   refreshCart();
 
+  root.querySelectorAll('.brand-gallery [data-gal]').forEach((img) => {
+    img.onclick = () => openPhoto(img.getAttribute('src'), '');
+  });
   root.querySelectorAll('.svc-pick').forEach((b) => {
-    b.onclick = () => {
+    b.onclick = (e) => {
+      // The photo is there to look at: tapping it opens it big rather than
+      // adding the service, which a tap on the rest of the row still does.
+      const zoom = e.target.closest('[data-zoom]');
+      if (zoom) { openPhoto(zoom.getAttribute('src'), zoom.getAttribute('alt')); return; }
       const svc = state.info.services.find((s) => s.id === Number(b.dataset.id));
       const i = state.services.findIndex((s) => s.id === svc.id);
       if (i >= 0) state.services.splice(i, 1);
@@ -850,6 +864,20 @@ function renderServiceStep() {
   root.querySelector('#cart-continue').onclick = () => {
     if (state.services.length) renderStaffStep();
   };
+}
+
+/** A service photo, full size, over the page. Tap anywhere or press Escape to close. */
+function openPhoto(src, alt = '') {
+  const o = document.createElement('div');
+  o.className = 'svc-photo-view';
+  o.setAttribute('role', 'dialog');
+  o.setAttribute('aria-label', alt || 'Photo');
+  o.innerHTML = `<img src="${esc(src)}" alt="${esc(alt)}"><div class="svc-photo-cap">${esc(alt)}</div>`;
+  const close = () => { o.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+  o.addEventListener('click', close);
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(o);
 }
 
 function locationStaff() {

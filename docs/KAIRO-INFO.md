@@ -209,6 +209,13 @@ Ordered as a journey — this is the spine a scrolling site should follow.
    first**, with no times on the page and the owner booking them by link.
    Requests take no deposit or payment online. See
    `docs/15-approve-bookings.md`.
+9. **A photo on every service** (Services → tap a service → Photo → Add a
+   photo → Save changes). It shows beside that service on the booking page,
+   and clients tap it to see it full size. Photos are shrunk on the phone
+   before upload, so a full-size camera photo is fine.
+10. **A gallery of your work** (Settings → Online booking → Booking page
+   appearance → Gallery of your work, up to 4 photos), shown as a strip at
+   the top of the booking page. Tap to see full size.
 
 ### ACT VIII — Set up once, then forget it
 > **Screens: `16`, `17`, `18`**

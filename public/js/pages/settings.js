@@ -1,7 +1,7 @@
 // Settings: business profile, hours, billing defaults, notifications,
 // payments/deposits, locations, booking link, password.
 import { api } from '../api.js';
-import { esc, icon, toast, timeOptions, setCurrency, confirmDialog, openModal, openExternal, shareLink, copyText } from '../ui.js';
+import { esc, icon, toast, timeOptions, setCurrency, confirmDialog, openModal, openExternal, shareLink, copyText, shrinkPhoto } from '../ui.js';
 import { refreshKaiStatus } from '../kai-chat.js';
 import { state, refreshLookups } from '../app.js';
 import { openSmsSetup } from './sms-setup.js';
@@ -702,6 +702,14 @@ export async function renderSettings(container, params) {
               <input type="file" id="brand-cover-file" accept="image/png,image/jpeg,image/webp" style="display:none">
             </div>
             <div class="hint">A wide banner (a shot of your space or work) across the top of the booking page. Up to ~600 KB.</div></div>
+          <div class="field"><label>Gallery of your work (up to 4 photos)</label>
+            <div class="gal-edit" id="brand-gallery-list"></div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">
+              <button type="button" class="btn small" id="brand-gallery-add">${icon('upload')} Add photos</button>
+              <input type="file" id="brand-gallery-file" accept="image/*" multiple style="display:none">
+            </div>
+            <div class="hint">Shown in a row above your services on the booking page; clients tap one to see it
+              big. To show a photo next to a particular service, add it to that service under <b>Services</b>.</div></div>
           <div class="field"><label>Welcome line (optional)</label>
             <input name="brand_tagline" value="${esc(s.brand_tagline || '')}" placeholder="e.g. Colour, cuts & care in the heart of town" maxlength="120"></div>
           <button class="btn primary" style="align-self:flex-start">${icon('check')} Save appearance</button>
@@ -1394,6 +1402,11 @@ export async function renderSettings(container, params) {
   // booking page appearance
   let brandLogo = s.brand_logo || '';
   let brandCover = s.brand_cover || '';
+  // Up to four photos of the business's work, shown above the services.
+  let brandGallery = (() => {
+    try { const a = JSON.parse(s.brand_gallery || '[]'); return Array.isArray(a) ? a.filter((x) => /^data:image\//.test(x)).slice(0, 4) : []; }
+    catch { return []; }
+  })();
   // What the booking page carries below the form. Checkboxes save as '1'/'0'
   // rather than presence, so turning one OFF is a value the server stores —
   // an unchecked box that simply is not submitted would read as "unchanged".
@@ -1481,6 +1494,31 @@ export async function renderSettings(container, params) {
     e.target.style.display = 'none';
   };
 
+  const galList = container.querySelector('#brand-gallery-list');
+  const drawGallery = () => {
+    galList.innerHTML = brandGallery.map((src, i) => `
+      <div class="gal-item"><img src="${esc(src)}" alt="">
+        <button type="button" class="gal-x" data-gal-x="${i}" aria-label="Remove this photo">${icon('x', 12)}</button></div>`).join('');
+    container.querySelector('#brand-gallery-add').hidden = brandGallery.length >= 4;
+  };
+  drawGallery();
+  galList.addEventListener('click', (e) => {
+    const x = e.target.closest('[data-gal-x]');
+    if (!x) return;
+    brandGallery.splice(Number(x.dataset.galX), 1);
+    drawGallery();
+  });
+  const galFile = container.querySelector('#brand-gallery-file');
+  container.querySelector('#brand-gallery-add').onclick = () => galFile.click();
+  galFile.addEventListener('change', async () => {
+    for (const f of [...galFile.files].slice(0, 4 - brandGallery.length)) {
+      try { brandGallery.push(await shrinkPhoto(f, 1000)); } catch (err) { toast(err.message, 'err'); }
+    }
+    galFile.value = '';
+    drawGallery();
+    toast('Photo added. Save appearance to put it on your booking page.');
+  });
+
   brandForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(brandForm);
@@ -1494,6 +1532,7 @@ export async function renderSettings(container, params) {
         brand_tagline: fd.get('brand_tagline'),
         brand_logo: brandLogo,
         brand_cover: brandCover,
+        brand_gallery: JSON.stringify(brandGallery),
       });
       toast('Booking page updated. Open it to see the new look.');
     } catch (err) {

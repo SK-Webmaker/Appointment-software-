@@ -472,6 +472,19 @@ function migrate() {
   addColumn('appointments', 'deposit_status', "deposit_status TEXT NOT NULL DEFAULT ''"); // ''|pending|paid
   addColumn('appointments', 'stripe_session_id', "stripe_session_id TEXT NOT NULL DEFAULT ''");
   addColumn('services', 'price_type', "price_type TEXT NOT NULL DEFAULT 'fixed'");
+  // A photo of each service on the booking page ("this is what a hybrid set
+  // looks like"). The picture itself lives in service_photos, so the many
+  // places that read the menu never carry images around; photo_v is just
+  // enough to know there is one and to bust a cached copy when it changes.
+  addColumn('services', 'photo_v', "photo_v TEXT NOT NULL DEFAULT ''");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS service_photos (
+      service_id  INTEGER PRIMARY KEY REFERENCES services(id) ON DELETE CASCADE,
+      mime        TEXT NOT NULL,
+      data        BLOB NOT NULL,
+      updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
   addColumn('appointments', 'review_token', "review_token TEXT NOT NULL DEFAULT ''");
   addColumn('messages', 'html', "html TEXT NOT NULL DEFAULT ''");
   addColumn('users', 'email_verified', 'email_verified INTEGER NOT NULL DEFAULT 0');
