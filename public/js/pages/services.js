@@ -94,6 +94,20 @@ async function openServiceModal({ service = null, cats = [], onSaved } = {}) {
       <form id="svc-form" class="form-grid">
         <div class="field span2"><label>Service name *</label>
           <input name="name" required value="${esc(s?.name || '')}" placeholder="e.g. Root Colour + Refresh"></div>
+        <div class="field span2"><label>Photo</label>
+          <div class="svc-photo-row">
+            <div class="svc-photo-box" id="svc-photo-box">${s?.photo_v
+    ? `<img src="/api/public/service-photo/${s.id}?v=${esc(s.photo_v)}" alt="">` : icon('upload', 20)}</div>
+            <div class="svc-photo-side">
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn small" id="svc-photo-pick">${s?.photo_v ? 'Change photo' : 'Add a photo'}</button>
+                <button type="button" class="btn small" id="svc-photo-clear" ${s?.photo_v ? '' : 'hidden'}>Remove</button>
+              </div>
+              <div class="hint">Shown next to this service on your booking page, so clients can see
+                what they're booking. A square photo of your work looks best.</div>
+            </div>
+          </div>
+          <input type="file" accept="image/*" id="svc-photo-file" hidden></div>
         <div class="field"><label>Category</label>
           <input name="category" list="cat-list" value="${esc(s?.category || '')}" placeholder="Colour">
           <datalist id="cat-list">${cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></div>
@@ -115,20 +129,6 @@ async function openServiceModal({ service = null, cats = [], onSaved } = {}) {
             <input type="checkbox" name="active" ${!s || s.active ? 'checked' : ''} class="chk"> Bookable online</label></div>
         <div class="field span2"><label>Description</label>
           <textarea name="description" placeholder="Shown to clients on your booking page">${esc(s?.description || '')}</textarea></div>
-        <div class="field span2"><label>Photo</label>
-          <div class="svc-photo-row">
-            <div class="svc-photo-box" id="svc-photo-box">${s?.photo_v
-    ? `<img src="/api/public/service-photo/${s.id}?v=${esc(s.photo_v)}" alt="">` : icon('upload', 20)}</div>
-            <div class="svc-photo-side">
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button type="button" class="btn small" id="svc-photo-pick">${s?.photo_v ? 'Change photo' : 'Add a photo'}</button>
-                <button type="button" class="btn small" id="svc-photo-clear" ${s?.photo_v ? '' : 'hidden'}>Remove</button>
-              </div>
-              <div class="hint">Shown next to this service on your booking page, so clients can see
-                what they're booking. A square photo of your work looks best.</div>
-            </div>
-          </div>
-          <input type="file" accept="image/*" id="svc-photo-file" hidden></div>
 
         <div class="field span2" style="border-top:1px solid var(--border);padding-top:14px;margin-top:2px">
           <label>Before this can be booked</label>
@@ -189,6 +189,8 @@ async function openServiceModal({ service = null, cats = [], onSaved } = {}) {
   const photoFile = m.querySelector('#svc-photo-file');
   const photoBox = m.querySelector('#svc-photo-box');
   m.querySelector('#svc-photo-pick').onclick = () => photoFile.click();
+  photoBox.style.cursor = 'pointer';
+  photoBox.onclick = () => photoFile.click();
   photoFile.addEventListener('change', async () => {
     const f = photoFile.files[0];
     if (!f) return;
