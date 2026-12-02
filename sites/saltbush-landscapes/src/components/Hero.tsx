@@ -1,4 +1,4 @@
-import { motion, useInView, useMotionValueEvent, useScroll, useTransform } from "framer-motion";
+import { motion, useInView, useScroll, useTransform } from "framer-motion";
 import { ArrowDown, ClipboardList, Leaf, Phone, Shovel, Sprout } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Img } from "./Img";
@@ -6,6 +6,7 @@ import { Leaves } from "./Leaves";
 import { Magnetic } from "./fx/Magnetic";
 import { SplitText } from "./fx/SplitText";
 import { useIntroDone } from "./fx/intro";
+import { useOffscreen } from "./fx/offscreen";
 import { SITE } from "@/site.config";
 import { useBooking } from "@/context/booking";
 import { useReducedMotionSafe } from "@/lib/motion";
@@ -101,10 +102,8 @@ export function Hero() {
   const outro = useTransform(p, [0.6, 0.74], [0, 1]);
   const outroY = useTransform(p, [0.6, 0.76], [60, 0]);
   const outroEvents = useTransform(p, (v) => (v > 0.62 ? "auto" : "none"));
-  const [away, setAway] = useState(false);
-  useMotionValueEvent(p, "change", (v) =>
-    setAway(v >= 0.999 && window.scrollY > window.innerHeight * 1.5),
-  );
+  // stop painting the scene only once it has fully left the screen
+  const away = useOffscreen(stage);
 
   return (
     <>

@@ -1,0 +1,328 @@
+@import "tailwindcss" source(none);
+@source "../src";
+
+/* ------------------------------------------------------------------ fonts
+   Self-hosted (Latin subset). Instrument Serif — a condensed, high-contrast
+   display serif with a lovely italic — for headlines; Geist for everything
+   you read. */
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrument.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrument-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/geist.woff2") format("woff2");
+}
+
+/* ----------------------------------------------------------------- tokens
+   Ink and bone. A warm near-black runs through every dark surface, the
+   light chapters are the colour of tracing paper, and one vermilion — the
+   red of the old flash sheets — is rationed for the words that matter, the
+   ink line and the buttons on dark. Shared names: ivory = bone paper,
+   noir = ink, rose = vermilion on paper, silk = vermilion on ink.
+   Contrast (WCAG): ink 15.6:1, ash 6.4:1, rose 5.3:1 on ivory; rose 5.8:1
+   on card; ivory 16.1:1, pearl 12.4:1, mist 6.6:1, silk 7.2:1 on noir. */
+@theme {
+  --color-ivory: #ece6db;
+  --color-stone: #ddd5c7;
+  --color-card: #f5f1ea;
+  --color-mint: #e4ddd0;
+  --color-candy: #e0533a;
+  --color-ink: #151311;
+  --color-ash: #59524a;
+  --color-onyx: #1b1815;
+  --color-onyx-deep: #0c0b0a;
+  --color-rose: #b0331c;
+  --color-flare: #ff7a5c;
+  --color-plum: #6e1c0f;
+  --color-noir: #0d0c0b;
+  --color-coal: #1b1916;
+  --color-pearl: #d6ccbd;
+  --color-silk: #ff7a5c;
+  --color-mist: #9b9288;
+
+  --font-display: "Instrument Serif", Georgia, serif;
+  --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --tracking-label: 0.2em;
+
+  --animate-marquee: marquee 40s linear infinite;
+  @keyframes marquee {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+}
+
+:root {
+  color-scheme: light;
+  --nav-h: 64px;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-top: calc(var(--nav-h) + 12px);
+    background: var(--color-ivory);
+  }
+
+  body {
+    @apply bg-ivory font-sans text-ink antialiased;
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.65;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background: var(--color-silk);
+    color: var(--color-noir);
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  img {
+    -webkit-user-drag: none;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-rose);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.lenis) {
+    scroll-behavior: smooth;
+  }
+}
+
+/* An emphasised word: italic, coral. */
+.font-display em,
+h1 em,
+h2 em,
+h3 em {
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* --------------------------------------------------------------- utilities */
+
+/* The capsule: kept for shared components. */
+@utility capsule {
+  border-radius: 999px 999px 28px 28px;
+}
+
+/* The arch: kept for shared components. */
+@utility arch {
+  border-radius: 9999px 9999px 28px 28px;
+}
+
+/* A chapter that arrives as a sheet sliding up over the one before: an arched
+   top and a soft shadow cast onto the page
+   behind. The overlap matches the bottom padding of the hero's last scene,
+   so the sheet meets its button exactly as the hero lets go. Every chapter
+   is its own stacking context, painted in page order. */
+@utility sheet {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Soft light inside a sheet: a plain rectangular clip that starts below the
+   arched top. Sheets themselves never clip — a rounded clip around anything
+   that animates (a reveal, a drifting glow) costs a mask on every frame. */
+@utility glow-clip {
+  position: absolute;
+  inset: 32px 0 0 0;
+  overflow: hidden;
+  pointer-events: none;
+  @media (min-width: 768px) {
+    inset: 48px 0 0 0;
+  }
+}
+
+@utility eyebrow {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  color: var(--color-rose);
+}
+
+@utility btn {
+  position: relative;
+  display: inline-flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 10px;
+  padding-inline: 1.4rem;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  transition-property: background-color, color, border-color, box-shadow;
+  transition-duration: 200ms;
+  transition-timing-function: ease;
+}
+
+@utility btn-primary {
+  @apply btn bg-onyx text-card hover:bg-black;
+}
+
+@utility btn-honey {
+  @apply btn bg-silk text-noir hover:bg-[#ff9a82];
+}
+
+@utility btn-ghost {
+  @apply btn border border-ink/20 bg-transparent text-ink hover:border-ink/60;
+}
+
+@utility btn-ghost-light {
+  @apply btn border border-ivory/40 text-ivory hover:border-ivory hover:bg-ivory/10;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Plain CSS outside any layer, so it is always emitted. */
+
+.grain::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* The opening curtain is server-rendered so it covers the first paint. If
+   JavaScript never runs, this lifts it anyway — it can never trap anyone. */
+.curtain {
+  animation: curtain-failsafe 0.8s ease 3.4s forwards;
+}
+@keyframes curtain-failsafe {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+/* Lenis (from lenis/dist/lenis.css) */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+.lenis [data-lenis-prevent],
+.lenis [data-lenis-prevent-wheel],
+.lenis [data-lenis-prevent-touch] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .sheen::after {
+    display: none !important;
+  }
+  /* The curtain still shows (it fades instead of wiping), so its fail-safe
+     keeps a real delay here. */
+  .curtain {
+    animation: curtain-failsafe 0.6s ease 3.4s forwards !important;
+  }
+}
+
+/* The custom cursor (fx/Cursor.tsx) replaces the arrow for mouse users —
+   except where you type or drag a slider. */
+html.has-cursor,
+html.has-cursor * {
+  cursor: none !important;
+}
+html.has-cursor input,
+html.has-cursor textarea,
+html.has-cursor select {
+  cursor: auto !important;
+}
+
+/* The needle's tip on the ink line (InkLine.tsx): a soft glow that breathes. */
+@keyframes tip {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.6);
+    opacity: 0.35;
+  }
+}
+
+/* The hero name drawn on stroke by stroke, like a stencil (Hero.tsx). Each
+   glyph's outline is shorter than the dash, so it draws in completely. If
+   the page's script never runs, it draws itself anyway after the curtain. */
+.stencil {
+  stroke-dasharray: 1600;
+  stroke-dashoffset: 1600;
+  animation: stencil 2.6s cubic-bezier(0.22, 1, 0.36, 1) 3.6s forwards;
+}
+.stencil-on {
+  animation-delay: 0.1s;
+}
+@keyframes stencil {
+  to {
+    stroke-dashoffset: 0;
+  }
+}

@@ -1,10 +1,11 @@
-import { motion, useInView, useMotionValueEvent, useScroll, useTransform } from "framer-motion";
+import { motion, useInView, useScroll, useTransform } from "framer-motion";
 import { ArrowDown, BadgeCheck, CalendarClock, Phone, ShieldCheck, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Img } from "./Img";
 import { Magnetic } from "./fx/Magnetic";
 import { SplitText } from "./fx/SplitText";
 import { useIntroDone } from "./fx/intro";
+import { useOffscreen } from "./fx/offscreen";
 import { SITE } from "@/site.config";
 import { useBooking } from "@/context/booking";
 import { useReducedMotionSafe } from "@/lib/motion";
@@ -84,10 +85,8 @@ export function Hero() {
   const outro = useTransform(p, [0.58, 0.72], [0, 1]);
   const outroY = useTransform(p, [0.58, 0.74], [60, 0]);
   const outroEvents = useTransform(p, (v) => (v > 0.6 ? "auto" : "none"));
-  const [away, setAway] = useState(false);
-  useMotionValueEvent(p, "change", (v) =>
-    setAway(v >= 0.999 && window.scrollY > window.innerHeight * 1.5),
-  );
+  // stop painting the scene only once it has fully left the screen
+  const away = useOffscreen(stage);
 
   // ripples
   const [rings, setRings] = useState<Ring[]>([]);
