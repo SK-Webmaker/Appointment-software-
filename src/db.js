@@ -477,6 +477,7 @@ function migrate() {
   // places that read the menu never carry images around; photo_v is just
   // enough to know there is one and to bust a cached copy when it changes.
   addColumn('services', 'photo_v', "photo_v TEXT NOT NULL DEFAULT ''");
+  addColumn('appointments', 'terms_agreed_at', "terms_agreed_at TEXT NOT NULL DEFAULT ''");
   db.exec(`
     CREATE TABLE IF NOT EXISTS service_photos (
       service_id  INTEGER PRIMARY KEY REFERENCES services(id) ON DELETE CASCADE,
@@ -1192,6 +1193,8 @@ const DEFAULT_SETTINGS = {
   // Notifications (work out of the box once provider keys are pasted in Settings)
   confirm_enabled: '1',
   confirm_note: '',
+  page_terms: '',
+  page_terms_required: '0',
   reminders_enabled: '1',
   reminder_hours: '24',
   owner_notify_enabled: '1',  // email the owner when a customer books online

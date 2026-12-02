@@ -159,7 +159,7 @@ const NOTHING_YET = {
  */
 export const SETTINGS_GROUPS = [
   { id: 'business', label: 'Business', icon: 'note', say: 'Who you are, when you are open, and where.', secs: ['profile', 'hours', 'locations'] },
-  { id: 'booking', label: 'Online booking', icon: 'globe', say: 'What clients see and can do on your booking page.', secs: ['howbook', 'brand', 'page', 'consult', 'requests', 'waitlist'] },
+  { id: 'booking', label: 'Online booking', icon: 'globe', say: 'What clients see and can do on your booking page.', secs: ['howbook', 'brand', 'page', 'terms', 'consult', 'requests', 'waitlist'] },
   { id: 'messages', label: 'Messages', icon: 'mail', say: 'Confirmations, reminders, texts and automatic messages to your clients.', secs: ['notif', 'sms', 'marketing'] },
   { id: 'payments', label: 'Payments', icon: 'card', say: 'Taking money online and at the counter, and how invoices look.', secs: ['payments', 'poscard', 'billing'] },
   { id: 'policies', label: 'Policies', icon: 'shield', say: 'No-show rules, patch tests and consent.', secs: ['noshow', 'safety'] },
@@ -644,6 +644,28 @@ export async function renderSettings(container, params) {
               placeholder="What you do, who you do it for, and anything somebody deciding whether to book should know.">${esc(s.page_about_text || '')}</textarea>
             <div class="hint">Shown under About. Left empty, your tagline is used instead.</div></div>
           <button class="btn primary" style="align-self:flex-start">${icon('check')} Save page sections</button>
+        </form>
+      </div>
+
+      <div class="card" data-sec="terms">
+        <div class="card-title">Terms &amp; conditions</div>
+        <div class="card-sub" style="margin-bottom:16px">Your own terms, in your own words: deposits, lateness,
+          cancellations, aftercare, anything clients should know before they book. A
+          <b>Terms &amp; conditions</b> link shows on your booking page as soon as there's something here.</div>
+        <form id="set-terms" style="display:flex;flex-direction:column;gap:12px">
+          <div class="field"><label>Your terms &amp; conditions</label>
+            <textarea name="page_terms" rows="9" maxlength="12000"
+              placeholder="e.g.&#10;- A $20 deposit secures your booking and comes off your final price.&#10;- Please arrive with clean lashes, no mascara.&#10;- More than 15 minutes late may mean a shorter service or a new booking.&#10;- Cancellations need 24 hours' notice.">${esc(s.page_terms || '')}</textarea>
+            <div class="hint">Plain text. Start a new line for each point.</div></div>
+          <label class="opt-out">
+            <input type="checkbox" class="chk" name="page_terms_required" ${s.page_terms_required === '1' ? 'checked' : ''}>
+            <span><b>Clients must tick "I agree" before booking</b><span>Off: the page says "By booking, you agree to our
+              terms". On: they tick a box, and the booking can't go through without it.</span></span>
+          </label>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <button class="btn primary">${icon('check')} Save terms</button>
+            <a class="btn" href="/book" target="_blank" rel="noopener noreferrer">See your booking page ↗</a>
+          </div>
         </form>
       </div>
 
@@ -1415,6 +1437,16 @@ export async function renderSettings(container, params) {
   // What the booking page carries below the form. Checkboxes save as '1'/'0'
   // rather than presence, so turning one OFF is a value the server stores —
   // an unchecked box that simply is not submitted would read as "unchanged".
+  container.querySelector('#set-terms')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    if (f.elements.page_terms_required.checked && !f.elements.page_terms.value.trim()) {
+      toast('Write your terms first, then switch on "must tick I agree"', 'err');
+      return;
+    }
+    await saveSettings(f, ['page_terms', 'page_terms_required']);
+  });
+
   container.querySelector('#set-page')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);

@@ -387,6 +387,11 @@ const MUTATIONS = {
     find: "message: a.b.client_message || '' });",
     replace: "message: '' });",
   },
+  'terms-tick-not-enforced': {
+    file: 'src/api.js', suites: ['booking-terms'],
+    find: "if (terms?.required && !fromRequest && b.agreed_terms !== true) {",
+    replace: "if (false) {",
+  },
   'unknown-fields-accepted': {
     file: 'src/validate.js', suites: ['public-booking', 'settings'],
     find: 'if (!(key in schema)) throw httpError(400, `Unexpected field: ${path}${key}`);',

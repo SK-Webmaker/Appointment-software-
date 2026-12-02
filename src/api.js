@@ -727,7 +727,7 @@ export const EDITABLE_SETTINGS = new Set([
   'stripe_secret_key', 'currency_code', 'deposit_type', 'deposit_value',
   'pay_provider', 'pay_mode', 'square_access_token', 'square_location_id',
   'page_show_about', 'page_show_contact', 'page_show_location', 'page_show_hours',
-  'page_show_reviews', 'page_show_map', 'page_about_text',
+  'page_show_reviews', 'page_show_map', 'page_about_text', 'page_terms', 'page_terms_required',
   'pos_card_method', 'pos_payment_link',
   'checklist_link_shared', 'checklist_app_installed', 'acma_registered',
   'brand_accent', 'brand_theme', 'brand_font', 'brand_logo', 'brand_cover',
@@ -752,7 +752,8 @@ export const EDITABLE_SETTINGS = new Set([
 
 // data: URIs are large; give image fields room, everything else a tight cap
 const IMAGE_SETTINGS = new Set(['brand_logo', 'brand_cover']);
-const settingCap = (k) => (k === 'brand_gallery' ? 3_500_000 : IMAGE_SETTINGS.has(k) ? 900_000 : 2000);
+const TERMS_MAX = 12_000;
+const settingCap = (k) => (k === 'brand_gallery' ? 3_500_000 : IMAGE_SETTINGS.has(k) ? 900_000 : k === 'page_terms' ? TERMS_MAX : 2000);
 
 // Apply a settings object with the same validation everywhere (PUT + wizard):
 // secrets are write-only, images must be genuine data URIs, others are capped.
@@ -5590,6 +5591,18 @@ function publicReviewSummary() {
  * the one-stars included — see publicReviewSummary. Choosing whether to publish
  * a rating is the owner's; choosing which reviews go into it is nobody's.
  */
+/**
+ * The business's own terms and conditions, written in Settings → Online
+ * booking. Null when there are none, so the page shows nothing rather than an
+ * empty "Terms" link. `required` means the client ticks "I agree" before the
+ * booking goes through; the server checks that tick, not just the page.
+ */
+function termsInfo() {
+  const text = String(getSetting('page_terms', '') || '').trim();
+  if (!text) return null;
+  return { text, required: getSetting('page_terms_required', '0') === '1' };
+}
+
 function pageSections() {
   const on = (key, dflt) => getSetting(key, dflt) === '1';
   const hasAddress = String(getSetting('business_address', '') || '').trim().length > 0;
@@ -5752,6 +5765,7 @@ route('GET', '/api/public/info', async () => {
     // real answer: a mobile barber has no address worth a map, and an empty
     // "Location" tab is worse than no tab at all.
     page_sections: sections,
+    terms: termsInfo(),
 
     // What each service needs before it can happen — the salon's own policy,
     // and nothing about any client. The same sentence printed on the wall of
@@ -6149,6 +6163,8 @@ route('POST', '/api/public/book', async ({ req }) => {
     // 'now' or 'in_person' — only meaningful when the salon offers the choice.
     pay_choice: s.oneOf(['now', 'in_person']),
     referral_token: s.str(32), heard_from: s.str(20),
+    // Ticked "I agree to the terms and conditions", when the business asks for it.
+    agreed_terms: s.bool(),
     // What they have just agreed to, and the patch-test slot they picked when
     // the gate asked for one. Both arrive on the second attempt: the first is
     // refused with a 409 saying exactly what is missing.
@@ -6206,6 +6222,13 @@ async function placeOnlineBooking(b, { asRequest = false, fromRequest = null } =
   const phone = str(b.client?.phone, 50);
   if (!first) throw httpError(400, 'Your first name is required');
   if (!phone && !str(b.client?.email)) throw httpError(400, 'A phone number or email is required');
+
+  // The business's terms, when it asks for a tick. Not asked again on Accept:
+  // the client answered it when they sent the request.
+  const terms = termsInfo();
+  if (terms?.required && !fromRequest && b.agreed_terms !== true) {
+    throw httpError(400, 'Please tick that you agree to the terms and conditions');
+  }
 
   // Shut that day — a closed weekday, or an off week of a day that only runs
   // every 2nd/3rd/4th week. Said plainly, because "that time was just taken"
@@ -6406,6 +6429,9 @@ async function placeOnlineBooking(b, { asRequest = false, fromRequest = null } =
     referredBy, heardValue(b.heard_from, referredBy));
   const apptId = Number(info.lastInsertRowid);
   setApptServices(apptId, svc.ids);
+  if (terms && b.agreed_terms === true) {
+    db.prepare("UPDATE appointments SET terms_agreed_at = datetime('now') WHERE id = ?").run(apptId);
+  }
 
   // What they agreed to, in the words that were on screen at the time. Written
   // here rather than at the gate so a consent is never on file for a booking

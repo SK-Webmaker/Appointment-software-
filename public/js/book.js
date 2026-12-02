@@ -342,7 +342,58 @@ function applyBrand(brand) {
 }
 
 function poweredHtml() {
-  return `<div class="powered">Powered by <b>${kairoMark(13, 'pw')} Kairo</b></div>`;
+  const terms = state.info?.terms
+    ? `<button type="button" class="bk-terms-link" data-terms-open>Terms &amp; conditions</button>` : '';
+  return `${terms}<div class="powered">Powered by <b>${kairoMark(13, 'pw')} Kairo</b></div>`;
+}
+
+// --- Terms and conditions ----------------------------------------------------
+// The business's own terms, in its own words. Shown as text (never HTML), in a
+// sheet over the page so nobody loses the booking they were part-way through.
+function openTerms() {
+  const t = state.info?.terms;
+  if (!t) return;
+  const o = document.createElement('div');
+  o.className = 'terms-view';
+  o.setAttribute('role', 'dialog');
+  o.setAttribute('aria-label', 'Terms and conditions');
+  o.innerHTML = `
+    <div class="terms-sheet">
+      <div class="terms-head">
+        <b>Terms &amp; conditions</b>
+        <button type="button" class="terms-x" aria-label="Close">${icon('x', 18)}</button>
+      </div>
+      <div class="terms-body">${esc(t.text)}</div>
+      <button type="button" class="btn primary terms-done" style="width:100%;justify-content:center">Done</button>
+    </div>`;
+  const close = () => { o.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+  o.addEventListener('click', (ev) => {
+    if (ev.target === o || ev.target.closest('.terms-x, .terms-done')) close();
+  });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(o);
+}
+document.addEventListener('click', (ev) => {
+  if (ev.target.closest('[data-terms-open]')) { ev.preventDefault(); openTerms(); }
+});
+
+/** Under the cancellation line: a link to read them, and the tick when asked for. */
+function termsNoteHtml() {
+  const t = state.info?.terms;
+  if (!t || t.required) return '';
+  return `<div class="bk-terms-note">By booking, you agree to our
+    <button type="button" class="bk-terms-inline" data-terms-open>terms &amp; conditions</button>.</div>`;
+}
+function termsAgreeHtml() {
+  const t = state.info?.terms;
+  if (!t?.required) return '';
+  return `
+    <label class="bk-terms-agree span2">
+      <input type="checkbox" name="agreed_terms" class="chk" ${state.lastDetails?.agreed_terms ? 'checked' : ''}>
+      <span>I've read and agree to the
+        <button type="button" class="bk-terms-inline" data-terms-open>terms &amp; conditions</button></span>
+    </label>`;
 }
 
 // --- Turnstile -------------------------------------------------------------
@@ -1320,6 +1371,7 @@ function renderDetailsStep() {
     ${payFullNoteHtml()}
     ${payChoiceHtml()}
     ${cancelPolicyHtml()}
+    ${termsNoteHtml()}
     <div class="bk-section-title">Your details</div>
     <form id="bk-form" class="form-grid">
       <div class="field"><label>First name *</label><input name="first_name" required value="${esc(state.lastDetails?.first_name || '')}"></div>
@@ -1328,6 +1380,7 @@ function renderDetailsStep() {
       <div class="field"><label>Email</label><input name="email" type="email" value="${esc(state.lastDetails?.email || '')}"></div>
       <div class="field span2"><label>Notes</label><textarea name="notes" placeholder="Anything we should know?">${esc(state.lastDetails?.notes || '')}</textarea></div>
       ${consentHtml()}
+      ${termsAgreeHtml()}
       ${state.info.ask_heard_from && !state.referral ? `
         <div class="field span2"><label>How did you hear about us?
           <span class="bk-optional">optional</span></label>
@@ -1400,8 +1453,15 @@ function renderDetailsStep() {
         service_id: Number(box.dataset.consent),
         typed_name: box.querySelector('input')?.value.trim() || '',
       })).filter((c) => c.typed_name),
+      agreed_terms: Boolean(e.target.querySelector('input[name="agreed_terms"]')?.checked),
     };
     state.lastDetails = details;
+
+    if (state.info?.terms?.required && !details.agreed_terms) {
+      root.querySelector('#bk-error').textContent = 'Please tick that you agree to the terms & conditions';
+      e.target.querySelector('input[name="agreed_terms"]')?.focus();
+      return;
+    }
 
     const missing = [...root.querySelectorAll('[data-consent]')]
       .filter((box) => !box.querySelector('input')?.value.trim());
@@ -1457,6 +1517,7 @@ async function submitBooking(details) {
         // it otherwise, so it is always safe to send.
         pay_choice: document.querySelector('input[name="pay_choice"]:checked')?.value || undefined,
         consents: details.consents?.length ? details.consents : undefined,
+        agreed_terms: details.agreed_terms || undefined,
         patch: state.patch
           ? { date: state.patch.date, start_min: state.patch.start_min, staff_id: state.patch.staff_id }
           : undefined,

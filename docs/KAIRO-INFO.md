@@ -221,6 +221,13 @@ Ordered as a journey — this is the spine a scrolling site should follow.
    client's confirmation under the booking details. For a note in every
    confirmation ("clean lashes, no mascara"), Settings → Messages → **Add a
    note to every booking confirmation**. Online bookings get it too.
+12. **Your own terms & conditions** (Settings → Online booking → Terms &
+   conditions). Written in plain text by the business. A **Terms &
+   conditions** link appears at the bottom of the booking page and next to
+   the details form ("By booking, you agree to our terms"). Optionally,
+   **Clients must tick "I agree" before booking**: the booking can't go
+   through without the tick (checked by the server, not just the page), and
+   when they agreed is kept on the booking.
 
 ### ACT VIII — Set up once, then forget it
 > **Screens: `16`, `17`, `18`**

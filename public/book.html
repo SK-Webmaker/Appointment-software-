@@ -234,6 +234,25 @@
     }
     .powered { text-align: center; margin-top: 34px; color: var(--muted); font-size: 12px; }
     .powered b { color: var(--text-2); display: inline-flex; align-items: center; gap: 4px; vertical-align: -2px; }
+    .bk-terms-link { display: block; margin: 30px auto -18px; background: none; border: 0; color: var(--text-2);
+      font: inherit; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 6px; }
+    .bk-terms-inline { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline;
+      text-underline-offset: 3px; cursor: pointer; }
+    .bk-terms-note { color: var(--text-2); font-size: 13px; margin: -4px 0 14px; }
+    .bk-terms-agree { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border);
+      border-radius: 12px; font-size: 13.5px; color: var(--text); cursor: pointer; line-height: 1.5; }
+    .bk-terms-agree input { margin-top: 2px; flex-shrink: 0; }
+    .terms-view { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.55); display: flex;
+      align-items: flex-end; justify-content: center; padding: 0; }
+    .terms-sheet { background: var(--bg-raise, var(--panel)); color: var(--text); width: 100%; max-width: 560px; max-height: 86vh;
+      border-radius: 18px 18px 0 0; display: flex; flex-direction: column; padding: 18px 18px calc(16px + env(safe-area-inset-bottom));
+      box-shadow: 0 -10px 40px rgba(0,0,0,.25); }
+    @media (min-width: 640px) { .terms-view { align-items: center; padding: 24px; } .terms-sheet { border-radius: 18px; } }
+    .terms-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 16px; }
+    .terms-x { background: none; border: 0; color: var(--text-2); cursor: pointer; padding: 6px; display: inline-flex; }
+    .terms-body { overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.65;
+      color: var(--text-2); padding-right: 4px; flex: 1; }
+    .terms-done { margin-top: 14px; }
   </style>
 </head>
 <body>
