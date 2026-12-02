@@ -4465,3 +4465,4 @@ html.kc-lock, html.kc-lock body { overflow: hidden; }
   .btn:active, .btn.primary:active { transform: none; }
 }
 .svc-photo-side [hidden] { display: none !important; }
+.confirm-note[hidden] { display: none !important; }

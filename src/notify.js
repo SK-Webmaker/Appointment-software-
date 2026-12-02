@@ -252,9 +252,20 @@ function buildCopy(kind, a, extra = {}) {
     : 'You can cancel online any time before your appointment.';
 
   if (kind === 'confirmation') {
+    // Two optional notes in the owner's words: one typed for this booking
+    // ("can't wait to see you, bring your inspo pics!"), and the standing one
+    // every confirmation carries (Settings → Messages: "please come with clean
+    // lashes, no mascara"). The personal one goes first.
+    const personal = String(extra.message || '').trim().slice(0, 600);
+    const standing = String(getSetting('confirm_note', '') || '').trim().slice(0, 600);
+    const notes = [
+      personal && { title: `A message from ${biz}`, text: personal },
+      standing && { title: 'Before your appointment', text: standing },
+    ].filter(Boolean);
     return {
       subject: `Booking confirmed: ${what} on ${fmtDate(a.date)}`,
       body: `Hi ${name},\n\nYou're booked for ${what}${who} on ${when}.`
+        + notes.map((n) => `\n\n${n.text}`).join('')
         + (cancelUrl ? `\n\nNeed to cancel? ${cancelUrl}\n${noticeText}` : '')
         + `\n\nSee you soon!\n${biz}${phoneLine}`,
       html: renderEmail({
@@ -262,6 +273,7 @@ function buildCopy(kind, a, extra = {}) {
         greeting: `Hi ${name},`,
         paragraphs: ['Your appointment is locked in. Here are the details:'],
         details: visitDetails,
+        notes,
         ...(cancelUrl ? { cta: { label: 'Cancel this appointment', url: cancelUrl } } : {}),
         footNote: cancelUrl
           ? noticeText
@@ -505,7 +517,7 @@ const insMessage = () => db.prepare(
  * Queue confirmation (sent immediately) and reminder (sent N hours before
  * start) for an appointment, on every channel the client can receive.
  */
-export function queueAppointmentMessages(apptId, { confirmation = true, reminder = true, channels = '' } = {}) {
+export function queueAppointmentMessages(apptId, { confirmation = true, reminder = true, channels = '', message = '' } = {}) {
   const a = apptContext(apptId);
   if (!a || !a.client_id) return;
   if (!['booked', 'confirmed'].includes(a.status)) return;
@@ -517,7 +529,7 @@ export function queueAppointmentMessages(apptId, { confirmation = true, reminder
   const cancelUrl = cancelUrlFor(a.id, a.cancel_token);
 
   if (confirmation && getSetting('confirm_enabled', '1') === '1') {
-    const copy = buildCopy('confirmation', a, { cancelUrl });
+    const copy = buildCopy('confirmation', a, { cancelUrl, message });
     for (const [channel, to] of channelsFor('confirmation', a.client_email, a.client_phone, channels)) {
       ins.run(a.id, a.client_id, channel, 'confirmation', to, copy.subject, copy.body, channel === 'email' ? copy.html : '', now);
     }

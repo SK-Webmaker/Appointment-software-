@@ -753,6 +753,11 @@ export async function renderSettings(container, params) {
             ${notifRow('review_requests_enabled', 'chan_review_request', 'Review requests', 'Sent after a visit is marked Completed.')}
             <div class="hint" style="margin-top:8px">Choose Email, SMS, or both for each. <b>Texts only go out once they're set up</b> in the Text messages card. Until then everything goes by email, so nothing is billed by accident.</div>
           </div>
+          <div class="field" data-sec-anchor="confirm-note"><label>Add a note to every booking confirmation (optional)</label>
+            <textarea name="confirm_note" rows="3" maxlength="600"
+              placeholder="e.g. Please arrive with clean lashes, no mascara. Running late? Text me on 0400 000 000.">${esc(s.confirm_note || '')}</textarea>
+            <div class="hint">Shown in every confirmation, under the booking details, whether they booked online or you booked them in.
+              To add a message to just one booking, write it when you book them in.</div></div>
           <label style="display:flex;align-items:center;gap:8px;font-weight:600;color:var(--text-2);cursor:pointer;margin-top:4px">
             <input type="checkbox" name="owner_notify_enabled" ${s.owner_notify_enabled === '1' ? 'checked' : ''} class="chk">
             Email me when a customer books online</label>
@@ -1543,7 +1548,7 @@ export async function renderSettings(container, params) {
   container.querySelector('#set-notif').addEventListener('submit', (e) => {
     e.preventDefault();
     saveSettings(e.target, [
-      'confirm_enabled', 'reminders_enabled', 'receipts_enabled', 'review_requests_enabled',
+      'confirm_enabled', 'confirm_note', 'reminders_enabled', 'receipts_enabled', 'review_requests_enabled',
       'chan_confirmation', 'chan_reminder', 'chan_receipt', 'chan_review_request',
       'owner_notify_enabled',
       'reminder_hours', 'review_delay_hours', 'google_review_url', 'public_url',

@@ -270,7 +270,7 @@ export function openModal({ title, body, footer = '', wide = false, onClose = nu
  * truthy, instead of plain `true`.
  */
 export function confirmDialog(title, message, {
-  danger = false, okText = 'Confirm', cancelText = 'Cancel', checkbox = null, choices = null,
+  danger = false, okText = 'Confirm', cancelText = 'Cancel', checkbox = null, choices = null, note = null,
 } = {}) {
   return new Promise((resolve) => {
     const name = `cd-${Math.random().toString(36).slice(2, 8)}`;
@@ -293,19 +293,34 @@ export function confirmDialog(title, message, {
               <b>${esc(o.label)}</b>
               ${o.hint ? `<span class="co-hint">${esc(o.hint)}</span>` : ''}
             </span>
-          </label>`).join('')}</div>` : ''),
+          </label>`).join('')}</div>` : '')
+        // An optional message to go with what is being sent. Hidden while the
+        // choice is "don't send anything": there is nothing to carry it.
+        + (note ? `
+        <div class="field confirm-note" data-note-wrap style="margin-top:14px">
+          <label>${esc(note.label)}</label>
+          <textarea data-note rows="3" maxlength="${Number(note.max) || 600}" placeholder="${esc(note.placeholder || '')}"></textarea>
+          ${note.hint ? `<div class="hint">${esc(note.hint)}</div>` : ''}
+        </div>` : ''),
       footer: `<div class="spacer"></div>
         <button class="btn" data-cancel>${esc(cancelText)}</button>
         <button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(okText)}</button>`,
       onClose: () => resolve(false),
     });
     const opt = m.querySelector('[data-opt]');
+    const noteWrap = m.querySelector('[data-note-wrap]');
+    if (noteWrap && choices) {
+      const sync = () => { noteWrap.hidden = m.querySelector('[data-choice]:checked')?.value === (note.hideOn || 'none'); };
+      m.querySelectorAll('[data-choice]').forEach((r) => r.addEventListener('change', sync));
+      sync();
+    }
     m.querySelector('[data-cancel]').onclick = () => { m.close(); };
     m.querySelector('[data-ok]').onclick = () => {
       resolve(checkbox || choices
         ? {
           checked: checkbox ? Boolean(opt?.checked) : true,
           choice: m.querySelector('[data-choice]:checked')?.value || '',
+          note: noteWrap && !noteWrap.hidden ? m.querySelector('[data-note]').value.trim() : '',
         }
         : true);
       m.close();

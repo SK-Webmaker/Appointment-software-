@@ -216,6 +216,11 @@ Ordered as a journey — this is the spine a scrolling site should follow.
 10. **A gallery of your work** (Settings → Online booking → Booking page
    appearance → Gallery of your work, up to 4 photos), shown as a strip at
    the top of the booking page. Tap to see full size.
+11. **A message in the confirmation.** Booking someone in, the "Booking them
+   in" box has **Add a message for <name>**; what is typed goes in that
+   client's confirmation under the booking details. For a note in every
+   confirmation ("clean lashes, no mascara"), Settings → Messages → **Add a
+   note to every booking confirmation**. Online bookings get it too.
 
 ### ACT VIII — Set up once, then forget it
 > **Screens: `16`, `17`, `18`**

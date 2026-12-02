@@ -413,7 +413,7 @@ function reachWays(c) {
  * Returns null if the owner backed out of the save entirely, otherwise
  * { notify, channel, reach }.
  */
-async function askNotify(contact, { title, message, okText, allowNone = true, kind = 'confirmation' }) {
+async function askNotify(contact, { title, message, okText, allowNone = true, kind = 'confirmation', withNote = false }) {
   const ways = reachWays(contact);
   // Nobody to tell: no email, and either no mobile or texting is switched off.
   // Asking anyway would be a dialog whose only honest answer is "can't".
@@ -430,17 +430,25 @@ async function askNotify(contact, { title, message, okText, allowNone = true, ki
   const pref = state.settings[`chan_${kind}`];
   const dflt = options.find((o) => o.value === pref)?.value || options[0].value;
 
+  const first = String(contact.client_name || '').trim().split(/\s+/)[0] || 'them';
   const ok = await confirmDialog(title, message, {
     okText, cancelText: 'Back', choices: { value: dflt, options },
+    // A new booking's confirmation can carry a line in the owner's own words.
+    note: withNote ? {
+      label: `Add a message for ${first} (optional)`,
+      placeholder: 'e.g. Can\'t wait to see you! Please come with clean lashes, no mascara.',
+      hint: 'Goes in their confirmation, under the booking details.',
+    } : null,
   });
   if (!ok) return null;
-  return { notify: ok.choice !== 'none', channel: ok.choice === 'none' ? '' : ok.choice, reach: true };
+  return { notify: ok.choice !== 'none', channel: ok.choice === 'none' ? '' : ok.choice, reach: true, message: ok.note || '' };
 }
 
 /** Put the owner's answer onto an appointment payload. */
 function applyNotify(payload, choice) {
   payload.notify_client = Boolean(choice?.notify);
   if (choice?.channel) payload.notify_channel = choice.channel;
+  if (choice?.notify && choice?.message) payload.client_message = choice.message;
   return payload;
 }
 
@@ -1024,6 +1032,7 @@ export async function openAppointmentModal({
           message: `<b>${esc(contact.client_name || 'This client')}</b> for `
             + `<b>${esc(fmtDate(payload.date))} at ${esc(fmtTime(payload.start_min))}</b>.`,
           okText: 'Book it',
+          withNote: true,
         });
       if (!notifyChoice) return false;
       applyNotify(payload, notifyChoice);

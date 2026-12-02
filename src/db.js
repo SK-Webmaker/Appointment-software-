@@ -1191,6 +1191,7 @@ const DEFAULT_SETTINGS = {
   business_abn: '',
   // Notifications (work out of the box once provider keys are pasted in Settings)
   confirm_enabled: '1',
+  confirm_note: '',
   reminders_enabled: '1',
   reminder_hours: '24',
   owner_notify_enabled: '1',  // email the owner when a customer books online

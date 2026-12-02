@@ -85,6 +85,17 @@ export function renderEmail(p) {
       ${(t.rows || []).map((row) => `<tr>${row.map((c, i) => `<td style="padding:7px 6px;border-bottom:1px solid #eef1f5;${i ? 'text-align:right;white-space:nowrap;color:#101828;font-weight:600;' : 'color:#3b4657;'}">${esc(c)}</td>`).join('')}</tr>`).join('')}
     </table>`).join('');
 
+  // A note in the business's own words: a personal message for this booking,
+  // or the standing "before your visit" note. Escaped like everything else;
+  // line breaks kept, because the owner typed them on purpose.
+  const noteBlocks = (p.notes || []).filter((n) => n && String(n.text || '').trim()).map((n) => `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;border-left:4px solid ${accent};background:#fafbfc;border-radius:0 10px 10px 0;">
+      <tr><td style="padding:14px 18px;">
+        ${n.title ? `<div style="font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#6b7686;margin-bottom:6px;">${esc(n.title)}</div>` : ''}
+        <div style="font-size:14.5px;line-height:1.65;color:#101828;">${esc(String(n.text).trim()).replace(/\r?\n/g, '<br>')}</div>
+      </td></tr>
+    </table>`).join('');
+
   const paragraphs = (p.paragraphs || []).map((t) =>
     `<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#3b4657;">${esc(t)}</p>`
   ).join('');
@@ -105,6 +116,7 @@ export function renderEmail(p) {
       ${codeBlock}
       ${receipt}
       ${detailCard}
+      ${noteBlocks}
       ${tableBlocks}
       ${ctaBlock ? `<div style="text-align:center;">${ctaBlock}</div>` : ''}
       ${p.footNote ? `<p style="margin:16px 0 0;font-size:12.5px;line-height:1.6;color:#6b7686;">${esc(p.footNote)}</p>` : ''}

@@ -377,6 +377,16 @@ const MUTATIONS = {
     find: "if (!bytes.length || !magic.every((b, i) => bytes[i] === b)) throw httpError(400, \"That file doesn't look like a photo\");",
     replace: '',
   },
+  'booking-message-unescaped': {
+    file: 'src/email-html.js', suites: ['booking-message'],
+    find: "${esc(String(n.text).trim()).replace(/\\r?\\n/g, '<br>')}",
+    replace: "${String(n.text).trim().replace(/\\r?\\n/g, '<br>')}",
+  },
+  'booking-message-dropped': {
+    file: 'src/api.js', suites: ['booking-message'],
+    find: "message: a.b.client_message || '' });",
+    replace: "message: '' });",
+  },
   'unknown-fields-accepted': {
     file: 'src/validate.js', suites: ['public-booking', 'settings'],
     find: 'if (!(key in schema)) throw httpError(400, `Unexpected field: ${path}${key}`);',

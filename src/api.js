@@ -701,7 +701,7 @@ export const EDITABLE_SETTINGS = new Set([
   'plan_started_at', 'plan_renews_at', 'billing_contact', 'billing_note',
   'booking_enabled', 'invoice_prefix', 'invoice_due_days', 'invoice_footer', 'business_abn',
   'open_days', 'day_rules', 'brand_scheme',
-  'confirm_enabled', 'reminders_enabled', 'reminder_hours', 'notif_from_email',
+  'confirm_enabled', 'confirm_note', 'reminders_enabled', 'reminder_hours', 'notif_from_email',
   'owner_notify_enabled',
   'receipts_enabled', 'review_requests_enabled', 'review_delay_hours', 'google_review_url',
   'chan_confirmation', 'chan_reminder', 'chan_receipt', 'chan_review_request',
@@ -908,6 +908,8 @@ const APPT_SCHEMA = {
   // whatever Settings → Messages → Notifications says.
   notify_client: s.bool(),
   notify_channel: s.oneOf(['email', 'sms', 'both']),
+  // A message from the owner, added to this booking's confirmation only.
+  client_message: s.str(600),
 };
 
 /** The owner's per-appointment channel pick, or '' for the standing setting. */
@@ -2473,7 +2475,7 @@ route('POST', '/api/appointments', async ({ req }) => {
   // and one made from a phone call might be better confirmed by text. The
   // reminder is a standing setting and is scheduled either way.
   const tell = a.b.notify_client !== false;
-  queueAppointmentMessages(apptId, { confirmation: tell, reminder: true, channels: chosenChannel(a.b) });
+  queueAppointmentMessages(apptId, { confirmation: tell, reminder: true, channels: chosenChannel(a.b), message: a.b.client_message || '' });
   processQueue().catch(() => {});
   return {
     ...db.prepare(`${APPT_SELECT} WHERE a.id = ?`).get(apptId),
