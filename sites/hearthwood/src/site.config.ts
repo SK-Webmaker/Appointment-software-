@@ -23,7 +23,7 @@ export const SITE = {
   phoneHref: "tel:+61855500142",
   email: "table@hearthwood.example",
   est: "2019",
-  url: "https://hearthwood.lovable.app",
+  url: "https://hearthwood-fremantle.lovable.app",
   concept:
     "Hearthwood is a concept restaurant, made to show what a restaurant website can do. No table is booked.",
   refPrefix: "HW",
