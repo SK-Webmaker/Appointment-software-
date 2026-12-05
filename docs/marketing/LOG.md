@@ -2,6 +2,24 @@
 
 Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
 
+## 4 December 2026 — preview outreach (founding offer)
+
+- **Founding places:** 20 of 20 left (none paid yet). **Sales:** none
+  (daily check: no `signup:` lines in the last 24 hours).
+- **Replies:** 0 from businesses. **Bounces:** 0 new.
+- **Follow-ups:** 2 founding follow-ups, in their threads, to the 1 Dec first
+  emails. The 2 Dec emails are due on the next weekday run.
+- **Now free to try:** 0 due (the 24 Nov batch is due 5 Dec, so on the next
+  weekday run).
+- **Found:** 4 that pass every check, all second group (a skin clinic, two
+  beauty salons, a lash and brow studio). Skipped: one massage business whose
+  pages wouldn't load reliably, sites with nothing dated 2025 or later.
+- **Sent:** 0 first emails. Pictures were made, checked and pushed, but the
+  website deploy didn't finish before the session restarted; by then it was
+  Saturday in Australia, so the 4 emails wait for Monday's run. 2 emails from
+  the inbox in all (cap 25).
+- **Website track:** none sent.
+
 ## 3 December 2026 — preview outreach (founding offer)
 
 - **Founding places:** 20 of 20 left (none paid yet). **Sales:** none
