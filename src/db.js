@@ -478,6 +478,23 @@ function migrate() {
   // enough to know there is one and to bust a cached copy when it changes.
   addColumn('services', 'photo_v', "photo_v TEXT NOT NULL DEFAULT ''");
   addColumn('appointments', 'terms_agreed_at', "terms_agreed_at TEXT NOT NULL DEFAULT ''");
+  // What each service was called, cost and took when it was booked, kept on the
+  // visit itself. Without it a client's history quietly rewrites itself when a
+  // service is renamed or repriced, and goes blank when one is deleted.
+  // Filled once, from the menu as it stands, when the columns first arrive.
+  // Only then: run on every boot it would keep rewriting rows, and a database
+  // moved between servers would no longer match itself.
+  const snapNew = !db.prepare("SELECT 1 FROM pragma_table_info('appointment_services') WHERE name = 'svc_name'").get();
+  addColumn('appointment_services', 'svc_name', "svc_name TEXT NOT NULL DEFAULT ''");
+  addColumn('appointment_services', 'price_cents', 'price_cents INTEGER');
+  addColumn('appointment_services', 'price_type', "price_type TEXT NOT NULL DEFAULT ''");
+  addColumn('appointment_services', 'duration_min', 'duration_min INTEGER');
+  if (snapNew) db.exec(`UPDATE appointment_services SET
+      svc_name = COALESCE((SELECT name FROM services WHERE id = appointment_services.service_id), ''),
+      price_cents = (SELECT price_cents FROM services WHERE id = appointment_services.service_id),
+      price_type = COALESCE((SELECT price_type FROM services WHERE id = appointment_services.service_id), ''),
+      duration_min = (SELECT duration_min FROM services WHERE id = appointment_services.service_id)
+    WHERE svc_name = '' AND service_id IS NOT NULL`);
   db.exec(`
     CREATE TABLE IF NOT EXISTS service_photos (
       service_id  INTEGER PRIMARY KEY REFERENCES services(id) ON DELETE CASCADE,
@@ -875,8 +892,9 @@ function migrate() {
   const hasApptServices = db.prepare('SELECT id FROM appointment_services LIMIT 1').get();
   if (!hasApptServices) {
     db.prepare(
-      `INSERT INTO appointment_services (appointment_id, service_id, sort_order)
-       SELECT id, service_id, 0 FROM appointments WHERE service_id IS NOT NULL`
+      `INSERT INTO appointment_services (appointment_id, service_id, sort_order, svc_name, price_cents, price_type, duration_min)
+       SELECT a.id, a.service_id, 0, sv.name, sv.price_cents, sv.price_type, sv.duration_min
+         FROM appointments a JOIN services sv ON sv.id = a.service_id`
     ).run();
   }
 }
@@ -1548,7 +1566,8 @@ export function seedDemo() {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
   const insApptSvc = db.prepare(
-    'INSERT INTO appointment_services (appointment_id, service_id, sort_order) VALUES (?, ?, ?)'
+    `INSERT INTO appointment_services (appointment_id, service_id, sort_order, svc_name, price_cents, price_type, duration_min)
+     SELECT ?, id, ?, name, price_cents, price_type, duration_min FROM services WHERE id = ?`
   );
 
   // Busy-hours weighting mirrors a real salon: peak 9–11 AM, quieter late afternoon.
@@ -1584,7 +1603,7 @@ export function seedDemo() {
       const source = rand() < 0.35 ? 'online' : 'staff';
       const clientId = pick(clientIds);
       const id = Number(insAppt.run(clientId, staffId, svc.id, date, start, end, status, source, '').lastInsertRowid);
-      services.forEach((sv, idx) => insApptSvc.run(id, sv.id, idx));
+      services.forEach((sv, idx) => insApptSvc.run(id, idx, sv.id));
       if (d < 0 && status === 'completed') {
         pastAppointments.push({ id, clientId, staffId, svc, services, date });
       }
@@ -1616,7 +1635,7 @@ export function seedDemo() {
         taken.push([start, end]);
         const id = Number(insAppt.run(pickL(clientIds), staffId, svc.id, date, start, end,
           later() < 0.7 ? 'booked' : 'confirmed', later() < 0.35 ? 'online' : 'staff', '').lastInsertRowid);
-        insApptSvc.run(id, svc.id, 0);
+        insApptSvc.run(id, 0, svc.id);
       }
     }
   }

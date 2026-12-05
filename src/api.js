@@ -1353,23 +1353,35 @@ route('DELETE', '/api/staff/:id', async ({ params }) => {
 // Clients
 // ---------------------------------------------------------------------------
 
-const CLIENT_LIST_SQL = `
+// A visit is an appointment that took place, as far as the diary knows: one
+// checked out as completed, or one still marked booked/confirmed whose day has
+// passed (most owners never tap "complete"). No-shows and cancellations are not
+// visits; future bookings are counted separately.
+const ATTENDED = (today) => `(a.status = 'completed' OR (a.status IN ('booked','confirmed') AND a.date < '${today}'))`;
+function clientListSql() {
+  const today = bizToday();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new Error('bad business date');
+  return `
   SELECT c.*,
     (SELECT COUNT(*) FROM appointments a WHERE a.client_id = c.id AND a.status != 'cancelled') AS appointment_count,
-    (SELECT MAX(a.date) FROM appointments a WHERE a.client_id = c.id AND a.status = 'completed') AS last_visit,
+    (SELECT COUNT(*) FROM appointments a WHERE a.client_id = c.id AND ${ATTENDED(today)}) AS visit_count,
+    (SELECT COUNT(*) FROM appointments a WHERE a.client_id = c.id AND a.status IN ('booked','confirmed') AND a.date >= '${today}') AS upcoming_count,
+    (SELECT COUNT(*) FROM appointments a WHERE a.client_id = c.id AND a.status = 'no_show') AS no_show_count,
+    (SELECT MAX(a.date) FROM appointments a WHERE a.client_id = c.id AND ${ATTENDED(today)}) AS last_visit,
     COALESCE((SELECT SUM(p.amount_cents) FROM payments p JOIN invoices i ON i.id = p.invoice_id WHERE i.client_id = c.id), 0) AS total_paid_cents
   FROM clients c`;
+}
 
 route('GET', '/api/clients', async ({ query }) => {
   const q = str(query.get('q'), 100);
   if (q) {
     const like = `%${q}%`;
     return db.prepare(
-      `${CLIENT_LIST_SQL} WHERE c.first_name || ' ' || c.last_name LIKE ? OR c.email LIKE ? OR c.phone LIKE ?
+      `${clientListSql()} WHERE c.first_name || ' ' || c.last_name LIKE ? OR c.email LIKE ? OR c.phone LIKE ?
        ORDER BY c.first_name, c.last_name`
     ).all(like, like, like);
   }
-  return db.prepare(`${CLIENT_LIST_SQL} ORDER BY c.first_name, c.last_name`).all();
+  return db.prepare(`${clientListSql()} ORDER BY c.first_name, c.last_name`).all();
 });
 
 route('GET', '/api/clients/export', async ({ res }) => {
@@ -1389,7 +1401,7 @@ route('GET', '/api/clients/export', async ({ res }) => {
 // signals into one group so "same email" + "same phone" collapse together.
 // (Registered before /api/clients/:id so ":id" doesn't capture "duplicates".)
 route('GET', '/api/clients/duplicates', async () => {
-  const clients = db.prepare(`${CLIENT_LIST_SQL}`).all();
+  const clients = db.prepare(`${clientListSql()}`).all();
   const parent = new Map(clients.map((c) => [c.id, c.id]));
   const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
   const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };
@@ -1416,7 +1428,7 @@ route('GET', '/api/clients/duplicates', async () => {
 });
 
 route('GET', '/api/clients/:id', async ({ params }) => {
-  const client = db.prepare(`${CLIENT_LIST_SQL} WHERE c.id = ?`).get(params.id);
+  const client = db.prepare(`${clientListSql()} WHERE c.id = ?`).get(params.id);
   if (!client) throw httpError(404, 'Client not found');
   client.appointments = db.prepare(
     `SELECT a.*, s.name AS staff_name, sv.name AS service_name, sv.price_cents
@@ -1437,6 +1449,114 @@ route('GET', '/api/clients/:id', async ({ params }) => {
   // away — the two would drift apart within a release if they were separate.
   client.booking_rule_state = bookingRuleFor(client.id);
   return client;
+});
+
+/**
+ * One client's full record of visits: every appointment, what was done at it,
+ * who did it, what it cost and how it was paid, newest first.
+ *
+ * "What was done" is read from the checkout when there is one, because that is
+ * what the client was actually charged for (a "from" price settled, a service
+ * swapped on the day, a product added). Without a checkout it is the services
+ * as booked, at the price they were booked at, never today's menu price.
+ */
+route('GET', '/api/clients/:id/history', async ({ params }) => {
+  const id = Number(params.id);
+  if (!db.prepare('SELECT id FROM clients WHERE id = ?').get(id)) throw httpError(404, 'Client not found');
+  const { date: today, min: nowMin } = bizNow();
+  const appts = db.prepare(
+    `SELECT a.id, a.date, a.start_min, a.end_min, a.status, a.notes, a.source, a.cancelled_at, a.cancelled_by,
+            a.cancel_reason, a.deposit_cents, a.deposit_status, a.patch_for_id, a.service_id,
+            s.name AS staff_name, sv.name AS now_name, sv.price_cents AS now_price, sv.price_type AS now_pt, sv.duration_min AS now_dur
+       FROM appointments a
+       LEFT JOIN staff s ON s.id = a.staff_id
+       LEFT JOIN services sv ON sv.id = a.service_id
+      WHERE a.client_id = ?
+      ORDER BY a.date DESC, a.start_min DESC, a.id DESC`
+  ).all(id);
+  const svcQ = db.prepare(
+    `SELECT aps.svc_name, aps.price_cents, aps.price_type, aps.duration_min,
+            sv.name AS now_name, sv.price_cents AS now_price, sv.price_type AS now_pt, sv.duration_min AS now_dur
+       FROM appointment_services aps LEFT JOIN services sv ON sv.id = aps.service_id
+      WHERE aps.appointment_id = ? ORDER BY aps.sort_order, aps.id`
+  );
+  const invCols = `i.id, i.number, i.status, i.issue_date, i.tax_rate, i.discount_cents, i.tax_inclusive, i.appointment_id,
+       COALESCE((SELECT CAST(ROUND(SUM(qty * unit_cents)) AS INTEGER) FROM invoice_items WHERE invoice_id = i.id), 0) AS subtotal_cents,
+       COALESCE((SELECT SUM(amount_cents) FROM payments WHERE invoice_id = i.id), 0) AS paid_cents`;
+  const invByAppt = db.prepare(`SELECT ${invCols} FROM invoices i WHERE i.appointment_id = ? AND i.status != 'void' ORDER BY i.id`);
+  const itemsQ = db.prepare('SELECT description, qty, unit_cents, product_id FROM invoice_items WHERE invoice_id = ? ORDER BY id');
+  const payQ = db.prepare('SELECT amount_cents, method, paid_at FROM payments WHERE invoice_id = ? ORDER BY paid_at, id');
+  const revQ = db.prepare('SELECT rating, comment FROM reviews WHERE appointment_id = ?');
+
+  const money = (inv) => {
+    const items = itemsQ.all(inv.id);
+    const pays = payQ.all(inv.id);
+    const t = invoiceTotals(inv);
+    return {
+      id: inv.id, number: inv.number, status: inv.status, total_cents: t.total_cents, paid_cents: inv.paid_cents,
+      methods: [...new Set(pays.map((p) => p.method))],
+      lines: items.map((it) => ({ name: it.description, qty: it.qty, cents: Math.round(it.qty * it.unit_cents), product: it.product_id != null })),
+    };
+  };
+  const stateOf = (a) => {
+    if (a.status === 'completed' || a.status === 'no_show' || a.status === 'cancelled') return a.status;
+    return (a.date < today || (a.date === today && a.end_min <= nowMin)) ? 'unmarked' : 'upcoming';
+  };
+
+  const visits = []; const upcoming = [];
+  for (const a of appts) {
+    const rows = svcQ.all(a.id);
+    const booked = (rows.length ? rows.map((r) => ({
+      name: r.svc_name || r.now_name || 'A service that has since been deleted',
+      cents: r.price_cents ?? r.now_price ?? null,
+      from: (r.price_type || r.now_pt) === 'from',
+      minutes: r.duration_min ?? r.now_dur ?? null,
+    })) : [{ name: a.now_name || 'Appointment', cents: a.now_price ?? null, from: a.now_pt === 'from', minutes: a.now_dur ?? null }]);
+    const invoices = invByAppt.all(a.id).map(money);
+    const review = revQ.get(a.id) || null;
+    const v = {
+      kind: 'visit', id: a.id, date: a.date, start_min: a.start_min, end_min: a.end_min, state: stateOf(a),
+      staff: a.staff_name || '', booked, invoices, notes: a.notes || '', online: a.source === 'online',
+      patch_test: a.patch_for_id != null,
+      deposit_cents: a.deposit_status === 'paid' ? a.deposit_cents : 0,
+      cancelled: a.status === 'cancelled' ? { by: a.cancelled_by || '', at: a.cancelled_at || '', reason: a.cancel_reason || '' } : null,
+      review: review ? { rating: review.rating, comment: review.comment } : null,
+      paid_cents: invoices.reduce((s, i) => s + i.paid_cents, 0),
+    };
+    (v.state === 'upcoming' ? upcoming : visits).push(v);
+  }
+  upcoming.reverse(); // soonest first
+
+  // Counter sales with no appointment behind them (a product bought on its own).
+  const sales = db.prepare(`SELECT ${invCols} FROM invoices i WHERE i.client_id = ? AND i.appointment_id IS NULL AND i.status != 'void' ORDER BY i.issue_date DESC, i.id DESC`).all(id)
+    .map((inv) => ({ kind: 'sale', id: inv.id, date: inv.issue_date, invoices: [money(inv)], paid_cents: inv.paid_cents }));
+  const log = [...visits, ...sales].sort((x, y) => (y.date.localeCompare(x.date)) || ((y.start_min ?? 0) - (x.start_min ?? 0)));
+
+  // The summary, from the same rows the log shows, so the two always agree.
+  const attended = visits.filter((v) => v.state === 'completed' || v.state === 'unmarked');
+  const datesAsc = [...new Set(attended.map((v) => v.date))].sort();
+  const dayMs = 86400000; const toDay = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / dayMs;
+  let everyDays = null;
+  if (datesAsc.length >= 2) everyDays = Math.round((toDay(datesAsc.at(-1)) - toDay(datesAsc[0])) / (datesAsc.length - 1));
+  const tally = (arr) => { const m = new Map(); for (const k of arr) if (k) m.set(k, (m.get(k) || 0) + 1); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+  const doneNames = attended.flatMap((v) => (v.invoices.length ? v.invoices.flatMap((i) => i.lines.filter((l) => !l.product).map((l) => l.name)) : v.booked.map((b) => b.name)));
+  const spent = db.prepare('SELECT COALESCE(SUM(p.amount_cents), 0) AS s FROM payments p JOIN invoices i ON i.id = p.invoice_id WHERE i.client_id = ?').get(id).s;
+  const summary = {
+    visits: attended.length,
+    unmarked: attended.filter((v) => v.state === 'unmarked').length,
+    no_shows: visits.filter((v) => v.state === 'no_show').length,
+    cancellations: visits.filter((v) => v.state === 'cancelled').length,
+    cancelled_by_client: visits.filter((v) => v.state === 'cancelled' && v.cancelled?.by === 'client').length,
+    first_visit: datesAsc[0] || null,
+    last_visit: datesAsc.at(-1) || null,
+    spent_cents: spent,
+    average_cents: attended.length ? Math.round(attended.reduce((s, v) => s + v.paid_cents, 0) / attended.length) : 0,
+    every_days: everyDays,
+    usual_staff: tally(attended.map((v) => v.staff))[0]?.[0] || '',
+    top_services: tally(doneNames).slice(0, 3).map(([name, n]) => ({ name, n })),
+    upcoming: upcoming.length,
+  };
+  return { summary, upcoming, log };
 });
 
 /**
@@ -1574,7 +1694,7 @@ route('POST', '/api/clients/:id/merge', async ({ req, params }) => {
     db.exec('ROLLBACK');
     throw err;
   }
-  return { ok: true, merged: fromIds.length, client: db.prepare(`${CLIENT_LIST_SQL} WHERE c.id = ?`).get(keepId) };
+  return { ok: true, merged: fromIds.length, client: db.prepare(`${clientListSql()} WHERE c.id = ?`).get(keepId) };
 });
 
 // Phone helpers, shared by the import matcher. `digitsOf` is used for matching
@@ -2260,9 +2380,20 @@ function apptServiceRows(apptId) {
 
 /** Replace an appointment's service list with the given ordered ids. */
 function setApptServices(apptId, serviceIds) {
+  // A service that stays on the visit keeps what it was booked as; only a newly
+  // added one is read from the menu as it is now. Editing an old visit's time
+  // or notes must not reprice what the client had done.
+  const kept = new Map(db.prepare(
+    'SELECT service_id, svc_name, price_cents, price_type, duration_min FROM appointment_services WHERE appointment_id = ?'
+  ).all(apptId).filter((r) => r.svc_name).map((r) => [r.service_id, r]));
+  const menu = db.prepare('SELECT name AS svc_name, price_cents, price_type, duration_min FROM services WHERE id = ?');
   db.prepare('DELETE FROM appointment_services WHERE appointment_id = ?').run(apptId);
-  const ins = db.prepare('INSERT INTO appointment_services (appointment_id, service_id, sort_order) VALUES (?, ?, ?)');
-  serviceIds.forEach((sid, i) => ins.run(apptId, sid, i));
+  const ins = db.prepare(`INSERT INTO appointment_services (appointment_id, service_id, sort_order, svc_name, price_cents, price_type, duration_min)
+                          VALUES (?, ?, ?, ?, ?, ?, ?)`);
+  serviceIds.forEach((sid, i) => {
+    const snap = kept.get(sid) || menu.get(sid) || { svc_name: '', price_cents: null, price_type: '', duration_min: null };
+    ins.run(apptId, sid, i, snap.svc_name || '', snap.price_cents ?? null, snap.price_type || '', snap.duration_min ?? null);
+  });
 }
 
 /**

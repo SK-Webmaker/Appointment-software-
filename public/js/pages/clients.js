@@ -2,7 +2,7 @@
 import { api } from '../api.js';
 import {
   esc, icon, money, fmtDate, fmtTime, openModal, confirmDialog, toast,
-  initials, avatarColor, statusChip, downloadText, copyText,
+  initials, avatarColor, statusChip, downloadText, copyText, starsHtml,
 } from '../ui.js';
 import { runImportWizard } from '../import.js';
 import { openSafetyModal, safetyFlagHtml } from '../safety.js';
@@ -15,15 +15,15 @@ let showBy = 'all';
 
 const SORTS = {
   name:   { label: 'Name (A–Z)',   cmp: (a, b) => fullName(a).localeCompare(fullName(b)) },
-  visits: { label: 'Most visits',  cmp: (a, b) => b.appointment_count - a.appointment_count || fullName(a).localeCompare(fullName(b)) },
+  visits: { label: 'Most visits',  cmp: (a, b) => b.visit_count - a.visit_count || fullName(a).localeCompare(fullName(b)) },
   recent: { label: 'Recent visit', cmp: (a, b) => (b.last_visit || '').localeCompare(a.last_visit || '') || fullName(a).localeCompare(fullName(b)) },
   billed: { label: 'Top billed',   cmp: (a, b) => b.total_paid_cents - a.total_paid_cents || fullName(a).localeCompare(fullName(b)) },
 };
 const SHOWS = {
   all:      { label: 'All clients',        keep: () => true },
   new:      { label: 'New (no visits)',    keep: (c) => !c.last_visit },
-  regulars: { label: 'Regulars (3+)',      keep: (c) => c.appointment_count >= 3 },
-  upcoming: { label: 'Has a booking',      keep: (c) => c.appointment_count > 0 },
+  regulars: { label: 'Regulars (3+)',      keep: (c) => c.visit_count >= 3 },
+  upcoming: { label: 'Has a booking',      keep: (c) => c.upcoming_count > 0 },
 };
 
 const fullName = (c) => `${c.first_name} ${c.last_name}`.trim().toLowerCase();
@@ -208,7 +208,7 @@ function rowHtml(c) {
         ${c.notes ? `<div class="cell-sub">${esc(c.notes.slice(0, 48))}${c.notes.length > 48 ? '…' : ''}</div>` : ''}</div>
       </div></td>
       <td data-th="Contact"><div class="rf-val"><div>${esc(c.phone || '—')}</div><div class="cell-sub">${esc(c.email || '')}</div></div></td>
-      <td data-th="Visits" class="num">${c.appointment_count}</td>
+      <td data-th="Visits" class="num">${c.visit_count}</td>
       <td data-th="Last visit">${c.last_visit ? fmtDate(c.last_visit) : '<span class="text-muted">Never</span>'}</td>
       <td data-th="Total billed" class="num money">${money(c.total_paid_cents)}</td>
       <td class="num rf-action"><button class="icon-btn" data-edit title="Edit">${icon('edit')}</button></td>
@@ -318,7 +318,7 @@ function groupsHtml(groups) {
             <div class="merge-info">
               <div class="cell-main">${esc(name)}</div>
               <div class="cell-sub">${esc(c.email || 'no email')} · ${esc(c.phone || 'no phone')}</div>
-              <div class="cell-sub">${c.appointment_count} visit${c.appointment_count === 1 ? '' : 's'} · ${money(c.total_paid_cents)} billed</div>
+              <div class="cell-sub">${c.visit_count} visit${c.visit_count === 1 ? '' : 's'} · ${money(c.total_paid_cents)} paid</div>
             </div>
             <span class="merge-keep-tag">Keep</span>
           </label>`;
@@ -373,10 +373,8 @@ export function openClientModal({ client = null, onSaved } = {}) {
 }
 
 async function openClientDetail(id, onChanged) {
-  const c = await api.get(`/api/clients/${id}`);
+  const [c, hist] = await Promise.all([api.get(`/api/clients/${id}`), api.get(`/api/clients/${id}/history`)]);
   const name = `${c.first_name} ${c.last_name}`.trim();
-  const upcoming = c.appointments.filter((a) => ['booked', 'confirmed'].includes(a.status));
-  const past = c.appointments.filter((a) => !['booked', 'confirmed'].includes(a.status)).slice(0, 8);
 
   const m = openModal({
     title: name,
@@ -392,15 +390,16 @@ async function openClientDetail(id, onChanged) {
           ${c.notes ? `<div class="cell-sub" style="margin-top:5px">${esc(c.notes)}</div>` : ''}
         </div>
         <div style="text-align:right">
-          <div class="mini-label">Lifetime billed</div>
+          <div class="mini-label">Lifetime paid</div>
           <div style="font-size:20px;font-weight:700" class="money">${money(c.total_paid_cents)}</div>
         </div>
       </div>
       <div id="cd-safety-flag"></div>
       <div class="mini-label" style="margin-bottom:6px">Upcoming</div>
-      ${upcoming.length ? upcoming.map(apptLine).join('') : '<div class="cell-sub" style="padding:6px 0 2px">No upcoming appointments.</div>'}
-      <div class="mini-label" style="margin:16px 0 6px">History</div>
-      ${past.length ? past.map(apptLine).join('') : '<div class="cell-sub" style="padding:6px 0 2px">No past visits.</div>'}
+      ${hist.upcoming.length ? hist.upcoming.map(upcomingLine).join('') : '<div class="cell-sub" style="padding:6px 0 2px">No upcoming appointments.</div>'}
+      <div class="mini-label" style="margin:18px 0 8px">Visit history</div>
+      ${historySummaryHtml(hist.summary)}
+      <div id="vh-log"></div>
       ${c.invoices.length ? `
         <div class="mini-label" style="margin:16px 0 6px">Invoices</div>
         ${c.invoices.slice(0, 6).map((i) => `
@@ -459,6 +458,7 @@ async function openClientDetail(id, onChanged) {
   // Closed first, the way Edit does: one modal on screen at a time, so Escape
   // means one unambiguous thing.
   m.querySelector('#cd-safety').onclick = () => { m.close(); openSafetyModal({ client: c, onChanged }); };
+  mountVisitLog(m.querySelector('#vh-log'), hist, () => m.close());
 
   m.querySelectorAll('[data-nav-away]').forEach((el) => el.addEventListener('click', () => m.close()));
   // Saved on the spot rather than behind an Edit → Save round trip. Somebody
@@ -518,13 +518,130 @@ async function openClientDetail(id, onChanged) {
   };
 }
 
-function apptLine(a) {
+// ── Visit history ───────────────────────────────────────────────────────────
+// Every visit, what was done at it, who did it, what it cost and how it was
+// paid. Read from /api/clients/:id/history, which uses the checkout when there
+// is one and the services as booked when there isn't.
+const STATE = {
+  completed: ['Completed', 's-completed'],
+  unmarked: ['Not checked out', 's-booked'],
+  no_show: ['No-show', 's-no_show'],
+  cancelled: ['Cancelled', 's-cancelled'],
+};
+const METHOD = { card: 'card', cash: 'cash', transfer: 'bank transfer', other: 'other', stripe: 'card online', online: 'card online' };
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function sinceText(date) {
+  if (!date) return '';
+  const d = Math.round((Date.now() - new Date(`${date}T12:00:00`).getTime()) / 86400000);
+  if (d <= 0) return 'today';
+  if (d < 14) return `${d} day${d === 1 ? '' : 's'} ago`;
+  if (d < 70) return `${Math.round(d / 7)} weeks ago`;
+  return `${Math.round(d / 30.4)} months ago`;
+}
+function everyText(days) {
+  if (!days) return '';
+  if (days < 11) return `every ${days} day${days === 1 ? '' : 's'}`;
+  if (days < 63) return `every ${Math.round(days / 7)} week${Math.round(days / 7) === 1 ? '' : 's'}`;
+  return `every ${Math.round(days / 30.4)} months`;
+}
+
+function historySummaryHtml(s) {
+  if (!s.visits && !s.no_shows && !s.cancellations) {
+    return '<div class="cell-sub" style="padding:6px 0 2px">No visits yet.</div>';
+  }
+  const tiles = [
+    ['Visits', String(s.visits), s.first_visit ? `since ${fmtDate(s.first_visit)}` : ''],
+    ['Last visit', s.last_visit ? fmtDate(s.last_visit) : 'Never', sinceText(s.last_visit)],
+    ['Spent', money(s.spent_cents), s.visits ? `about ${money(s.average_cents)} a visit` : ''],
+    ['Comes back', s.every_days ? everyText(s.every_days) : '—', s.usual_staff ? `usually with ${s.usual_staff}` : ''],
+  ];
+  const extra = [];
+  if (s.top_services.length) extra.push(`Most had: ${s.top_services.map((t) => `${esc(t.name)} (${t.n})`).join(', ')}`);
+  const flags = [];
+  if (s.no_shows) flags.push(plural(s.no_shows, 'no-show'));
+  if (s.cancellations) flags.push(`${plural(s.cancellations, 'cancellation')}${s.cancelled_by_client ? ` (${s.cancelled_by_client} by them)` : ''}`);
+  if (s.unmarked) flags.push(`${s.unmarked} not checked out`);
+  return `
+    <div class="vh-tiles">${tiles.map(([l, v, sub]) => `
+      <div class="vh-tile"><div class="mini-label">${l}</div><div class="vh-val">${esc(v)}</div>${sub ? `<div class="cell-sub">${esc(sub)}</div>` : ''}</div>`).join('')}</div>
+    ${extra.length || flags.length ? `<div class="cell-sub vh-extra">${extra.join(' · ')}${extra.length && flags.length ? ' · ' : ''}${esc(flags.join(' · '))}</div>` : ''}`;
+}
+
+function visitHtml(v) {
+  const d = new Date(`${v.date}T12:00:00`);
+  const dateBox = `<div class="vh-date"><b>${d.getDate()}</b><span>${d.toLocaleString(undefined, { month: 'short' })}</span><small>${d.getFullYear()}</small></div>`;
+  const paidLine = (inv) => {
+    const how = inv.methods.map((x) => METHOD[x] || x).join(' + ');
+    const bal = inv.total_cents - inv.paid_cents;
+    return `<a class="vh-inv" href="#/invoices?open=${inv.id}" data-nav-away>${esc(inv.number)}</a>
+      ${inv.paid_cents ? `Paid <b class="money">${money(inv.paid_cents)}</b>${how ? ` by ${esc(how)}` : ''}` : 'Not paid'}${bal > 0 ? ` · <span class="vh-owing">${money(bal)} owing</span>` : ''}`;
+  };
+  if (v.kind === 'sale') {
+    const inv = v.invoices[0];
+    return `<div class="vh-row" data-k="sale">${dateBox}<div class="vh-main">
+      <div class="vh-title">Counter sale</div>
+      ${inv.lines.map((l) => `<div class="vh-line"><span>${esc(l.name)}${l.qty !== 1 ? ` × ${l.qty}` : ''}</span><span class="money">${money(l.cents)}</span></div>`).join('')}
+      <div class="vh-meta">${paidLine(inv)}</div></div></div>`;
+  }
+  const [label, cls] = STATE[v.state] || [v.state, ''];
+  const charged = v.invoices.length;
+  // What was done: the checkout's lines when there was one, else as booked.
+  const doneLines = charged
+    ? v.invoices.flatMap((i) => i.lines.filter((l) => !l.product)).map((l) => `<div class="vh-line"><span>${esc(l.name)}${l.qty !== 1 ? ` × ${l.qty}` : ''}</span><span class="money">${money(l.cents)}</span></div>`)
+    : v.booked.map((b) => `<div class="vh-line"><span>${esc(b.name)}${b.minutes ? `<small> · ${b.minutes} min</small>` : ''}</span><span class="money">${b.cents == null ? '' : b.cents === 0 && !b.from ? 'Free' : `${b.from ? 'from ' : ''}${money(b.cents)}`}</span></div>`);
+  const products = charged ? v.invoices.flatMap((i) => i.lines.filter((l) => l.product)) : [];
+  const title = v.booked.map((b) => b.name).join(' + ');
+  const cancelled = v.cancelled ? `<div class="vh-note">Cancelled${v.cancelled.by ? ` by ${v.cancelled.by === 'client' ? 'them' : 'you'}` : ''}${v.cancelled.at ? ` on ${fmtDate(String(v.cancelled.at).slice(0, 10))}` : ''}${v.cancelled.reason ? `: “${esc(v.cancelled.reason)}”` : ''}</div>` : '';
+  return `<div class="vh-row" data-k="${v.state}">${dateBox}<div class="vh-main">
+    <div class="vh-top"><div class="vh-title">${esc(title)}${v.patch_test ? ' <span class="vh-tag">patch test</span>' : ''}</div><span class="chip ${cls}"><span class="dot"></span>${label}</span></div>
+    <div class="vh-meta">${d.toLocaleString(undefined, { weekday: 'short' })} · ${fmtTime(v.start_min)}–${fmtTime(v.end_min)}${v.staff ? ` · with ${esc(v.staff)}` : ''}${v.online ? ' · booked online' : ''}</div>
+    ${v.state === 'cancelled' ? '' : doneLines.join('')}
+    ${products.length ? `<div class="vh-sub">Also bought</div>${products.map((l) => `<div class="vh-line"><span>${esc(l.name)}${l.qty !== 1 ? ` × ${l.qty}` : ''}</span><span class="money">${money(l.cents)}</span></div>`).join('')}` : ''}
+    ${!charged && v.state !== 'cancelled' && v.booked.some((b) => b.cents != null) ? '<div class="vh-hint">Prices as booked. Check out the visit to record what was paid.</div>' : ''}
+    ${v.invoices.map((i) => `<div class="vh-meta">${paidLine(i)}</div>`).join('')}
+    ${v.deposit_cents && !charged ? `<div class="vh-meta">Deposit paid: <b class="money">${money(v.deposit_cents)}</b></div>` : ''}
+    ${v.notes ? `<div class="vh-note">“${esc(v.notes)}”</div>` : ''}
+    ${cancelled}
+    ${v.review ? `<div class="vh-meta">${starsHtml(v.review.rating, 13)}${v.review.comment ? ` <span class="vh-note" style="display:inline">“${esc(v.review.comment)}”</span>` : ''}</div>` : ''}
+  </div></div>`;
+}
+
+function mountVisitLog(box, hist, closeModal) {
+  if (!box) return;
+  const all = hist.log;
+  if (!all.length) { box.innerHTML = ''; return; }
+  const counts = { all: all.length, visits: all.filter((v) => v.state === 'completed' || v.state === 'unmarked').length,
+    no_show: all.filter((v) => v.state === 'no_show').length, cancelled: all.filter((v) => v.state === 'cancelled').length,
+    sale: all.filter((v) => v.kind === 'sale').length };
+  const filters = [['all', 'All'], ['visits', 'Visits'], ['no_show', 'No-shows'], ['cancelled', 'Cancelled'], ['sale', 'Counter sales']]
+    .filter(([k]) => k === 'all' || counts[k]);
+  let which = 'all'; let shown = 12;
+  const keep = (v) => which === 'all' || (which === 'visits' ? (v.state === 'completed' || v.state === 'unmarked') : which === 'sale' ? v.kind === 'sale' : v.state === which);
+  const draw = () => {
+    const rows = all.filter(keep);
+    let year = '';
+    const html = rows.slice(0, shown).map((v) => {
+      const y = v.date.slice(0, 4); const head = y !== year ? `<div class="vh-year">${y}</div>` : ''; year = y;
+      return head + visitHtml(v);
+    }).join('');
+    box.innerHTML = `
+      ${filters.length > 2 ? `<div class="seg vh-seg">${filters.map(([k, l]) => `<button type="button" data-f="${k}" class="${which === k ? 'active' : ''}">${l} <span>${counts[k]}</span></button>`).join('')}</div>` : ''}
+      <div class="vh-list">${html || '<div class="cell-sub" style="padding:8px 0">Nothing here.</div>'}</div>
+      ${rows.length > shown ? `<button type="button" class="btn small vh-more">Show all ${rows.length}</button>` : ''}`;
+    box.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { which = b.dataset.f; shown = 12; draw(); }; });
+    const more = box.querySelector('.vh-more'); if (more) more.onclick = () => { shown = Infinity; draw(); };
+    box.querySelectorAll('[data-nav-away]').forEach((a) => a.addEventListener('click', () => closeModal()));
+  };
+  draw();
+}
+
+function upcomingLine(v) {
   return `
     <div class="list-item" style="cursor:default">
       <div style="flex:1">
-        <div class="cell-main">${esc(a.service_name || 'Appointment')}</div>
-        <div class="cell-sub">${fmtDate(a.date)} · ${fmtTime(a.start_min)} · ${esc(a.staff_name || '')}</div>
+        <div class="cell-main">${esc(v.booked.map((b) => b.name).join(' + '))}</div>
+        <div class="cell-sub">${fmtDate(v.date)} · ${fmtTime(v.start_min)}${v.staff ? ` · with ${esc(v.staff)}` : ''}</div>
       </div>
-      ${statusChip(a.status)}
+      <span class="chip s-booked"><span class="dot"></span>Booked</span>
     </div>`;
 }

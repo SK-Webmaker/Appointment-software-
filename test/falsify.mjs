@@ -392,6 +392,17 @@ const MUTATIONS = {
     find: "if (terms?.required && !fromRequest && b.agreed_terms !== true) {",
     replace: "if (false) {",
   },
+  // A past visit must keep the name and price it had on the day.
+  'history-reads-todays-menu': {
+    file: 'src/api.js', suites: ['client-history'],
+    find: "name: r.svc_name || r.now_name || 'A service that has since been deleted',",
+    replace: "name: r.now_name || r.svc_name || 'A service that has since been deleted',",
+  },
+  'history-counts-cancellations-as-visits': {
+    file: 'src/api.js', suites: ['client-history'],
+    find: "const attended = visits.filter((v) => v.state === 'completed' || v.state === 'unmarked');",
+    replace: "const attended = visits;",
+  },
   'unknown-fields-accepted': {
     file: 'src/validate.js', suites: ['public-booking', 'settings'],
     find: 'if (!(key in schema)) throw httpError(400, `Unexpected field: ${path}${key}`);',

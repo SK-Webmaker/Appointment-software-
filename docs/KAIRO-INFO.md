@@ -128,6 +128,17 @@ Ordered as a journey — this is the spine a scrolling site should follow.
 
 1. **A profile per client** — upcoming visits, full history, invoices, lifetime
    spend, and notes.
+   - **Visit history** — every past visit, newest first, grouped by year: the
+     date and time, who did it, each service with its minutes and price as it
+     was on the day (renaming or repricing a service later never rewrites the
+     past), what was actually charged at checkout and how it was paid, any
+     products bought, the visit's notes, a review if they left one, and a clear
+     state: Completed, No-show, Cancelled (by whom, and why), or "Not checked
+     out" for a visit that happened but was never billed. Counter sales show
+     too. Filter to Visits, No-shows or Cancelled.
+   - **At a glance** — visits since their first, last visit and how long ago,
+     total paid and the average per visit, how often they come back, who they
+     usually see, and the three services they have most.
 2. **Notes that follow the client** — anything typed on a booking is copied to
    their record as a dated line, so it surfaces at the next visit automatically.
 3. **Import from a spreadsheet** — reads real Excel files directly, matches on
