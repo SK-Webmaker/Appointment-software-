@@ -42,6 +42,8 @@ before(async () => {
       RESEND_API_KEY: resend.fullKey, PLATFORM_FROM_EMAIL: 'hello@kairobookings.test', RESEND_API_BASE: resend.base,
       PLATFORM_TRIAL_EVERY_MS: '300',
       KAIRO_FOUNDER_CODE: OFFER, KAIRO_FOUNDER_PLACES: '2',
+      // Only this founding trial may pay in two weekly halves.
+      KAIRO_FOUNDER_WEEKLY_SLUGS: 'foundertrial',
     },
   });
 });
@@ -313,6 +315,11 @@ test('a founder pays A$200 once, gets the same Kairo, and a place is taken', asy
   assert.equal(co.status, 200, co.text);
   const p = stripe.sessionParams.get([...stripe.sessions.keys()].pop());
   assert.deepEqual([p.mode, p['line_items[0][price_data][unit_amount]']], ['payment', '20000']);
+  // Weekly halves are only for the founders the owner named; this one isn't.
+  const wk = await platform.api('POST', '/api/checkout', { body: { token: r.json.token, plan: 'founder_weekly' } });
+  assert.equal(wk.status, 200, wk.text);
+  const w = stripe.sessionParams.get([...stripe.sessions.keys()].pop());
+  assert.deepEqual([w.mode, w['line_items[0][price_data][unit_amount]']], ['payment', '20000']);
   await payLatest();
   await until(() => row('firstfounder').state === 'ready', 15000);
   assert.equal((await platform.api('GET', `/api/offer?code=${OFFER}`)).json.places_left, 1);
@@ -331,14 +338,27 @@ test('a founding trial keeps at A$200, the places run out, and a month later the
   const halfway = mailsTo('foundertrial@founder.example', /Halfway/)[0].text;
   assert.match(halfway, /\$200 once, your founding price \(normally \$400\)/);
   assert.doesNotMatch(halfway, /monthly payments/);
+  // The owner agreed this one may pay the same A$200 as two weekly halves.
+  assert.match(halfway, /or \$100 now and \$100 a week later/);
   const keep = (await platform.api('GET', `/api/keep/status?t=${b.connect_token}`)).json;
-  assert.deepEqual(keep.plans.map((p) => [p.id, p.cents]), [['founder', 20000]]);
-  const co = await platform.api('POST', '/api/keep/checkout', { body: { t: b.connect_token, plan: 'once' } });
-  assert.equal(co.status, 200, co.text);
+  assert.deepEqual(keep.plans.map((p) => [p.id, p.cents, p.payments, p.total_cents]),
+    [['founder', 20000, 1, 20000], ['founder_weekly', 10000, 2, 20000]]);
+  const once = await platform.api('POST', '/api/keep/checkout', { body: { t: b.connect_token, plan: 'once' } });
+  assert.equal(once.status, 200, once.text);
   assert.equal(lastAmount(), '20000', 'kept at the founding price');
+  const co = await platform.api('POST', '/api/keep/checkout', { body: { t: b.connect_token, plan: 'founder_weekly' } });
+  assert.equal(co.status, 200, co.text);
+  const p = stripe.sessionParams.get([...stripe.sessions.keys()].pop());
+  assert.deepEqual([p.mode, p['line_items[0][price_data][unit_amount]'], p['line_items[0][price_data][recurring][interval]']],
+    ['subscription', '10000', 'week'], 'A$100 now, then A$100 a week later');
+  assert.match(p['custom_text[submit][message]'], /\$100 today, then \$100 a week for 1 more week — \$200 in all/);
   await payLatest();
   await until(() => row('foundertrial').state === 'ready', 15000);
-  assert.equal(row('foundertrial').plan, 'founder');
+  assert.equal(row('foundertrial').plan, 'founder_weekly');
+  // Stripe is told to stop after the second payment: a day before a third would fall due.
+  const sub = stripe.subscriptions.get(row('foundertrial').stripe_subscription);
+  await until(() => sub.cancel_at);
+  assert.equal(sub.cancel_at, sub.billing_cycle_anchor + 2 * 7 * DAY / 1000 - 86400);
   // Both places are gone now.
   assert.equal((await platform.api('GET', `/api/offer?code=${OFFER}`)).json.places_left, 0);
   const late = await offerSignup('toolate', { plan: 'founder', offer: OFFER });

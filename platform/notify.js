@@ -263,7 +263,7 @@ export function receiptFacts({ amountCents, card = {} }) {
   };
 }
 
-export const emailReceipt = (to, { receiptNo, ownerName = '', businessName, amountCents, paidAt = new Date(), card = {}, receiptUrl = '', payments = 1 }) => {
+export const emailReceipt = (to, { receiptNo, ownerName = '', businessName, amountCents, paidAt = new Date(), card = {}, receiptUrl = '', payments = 1, interval = 'month' }) => {
   const e = escHtml;
   const f = receiptFacts({ amountCents, card });
   const aud = (c) => `A$${(c / 100).toFixed(2)}`;
@@ -273,7 +273,7 @@ export const emailReceipt = (to, { receiptNo, ownerName = '', businessName, amou
   const item = `Kairo — booking software for ${businessName}`;
   // What this payment is, said the same way in the text and the HTML.
   const terms = payments > 1
-    ? `Payment 1 of ${payments} · then ${aud(amountCents)} a month for ${payments - 1} more months, then nothing`
+    ? `Payment 1 of ${payments} · then ${aud(amountCents)} a ${interval === 'week' ? 'week' : 'month'} for ${payments - 1} more ${interval === 'week' ? 'week' : 'month'}${payments - 1 === 1 ? '' : 's'}, then nothing`
     : 'One payment · no monthly fee, no commission';
   const text = `${f.title} ${receiptNo}\n\n${first ? `Hi ${first}, thank you` : 'Thank you'} for buying Kairo.\n\n`
     + `Date: ${date}\nBilled to: ${ownerName ? `${ownerName}, ` : ''}${businessName} (${to})\nFrom: ${f.seller}\n\n`
@@ -346,7 +346,8 @@ const auDate = (iso) => {
 const dollarsOf = (c) => `$${(c / 100).toFixed(0)}`;
 const priceLine = (plans = []) => {
   const founder = plans.find((p) => p.id === 'founder');
-  if (founder) return `${dollarsOf(founder.cents)} once, your founding price${founder.usual_cents ? ` (normally ${dollarsOf(founder.usual_cents)})` : ''}. Then nothing to pay, ever. No commission${refundTail()}.`;
+  const weekly = plans.find((p) => p.id === 'founder_weekly');
+  if (founder) return `${dollarsOf(founder.cents)} once, your founding price${founder.usual_cents ? ` (normally ${dollarsOf(founder.usual_cents)})` : ''}${weekly ? `, or ${dollarsOf(weekly.cents)} now and ${dollarsOf(weekly.cents)} a week later` : ''}. Then nothing to pay, ever. No commission${refundTail()}.`;
   const once = plans.find((p) => p.id === 'once');
   const monthly = plans.find((p) => p.id === 'monthly');
   if (!once || !monthly) return '$400 once, or 3 monthly payments of $150. Then nothing to pay, ever.';

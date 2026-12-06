@@ -38,8 +38,19 @@ export const PLANS = () => ({
     payments: Number(process.env.KAIRO_MONTHLY_PAYMENTS || 3),
   },
   founder: { id: 'founder', cents: Number(process.env.KAIRO_FOUNDER_CENTS || 20000), payments: 1 },
+  // The same founding price in two weekly halves (owner, 6 Dec 2026), offered
+  // only to the founding trials named in KAIRO_FOUNDER_WEEKLY_SLUGS. The names
+  // live in the server's environment, never in this public repo.
+  founder_weekly: {
+    id: 'founder_weekly', interval: 'week',
+    cents: Math.round(Number(process.env.KAIRO_FOUNDER_CENTS || 20000) / 2), payments: 2,
+  },
 });
-export const planFor = (id) => PLANS()[id === 'monthly' || id === 'founder' ? id : 'once'];
+const PLAN_IDS = ['monthly', 'founder', 'founder_weekly'];
+export const planFor = (id) => PLANS()[PLAN_IDS.includes(id) ? id : 'once'];
+/** Founding trials the owner has agreed may pay in two weekly halves. */
+export const weeklyAllowed = (b) => String(process.env.KAIRO_FOUNDER_WEEKLY_SLUGS || '')
+  .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(String(b?.slug || '').toLowerCase());
 
 // The founding offer (owner, 28 Nov 2026): the first 20 businesses get Kairo
 // for A$200 once, half the usual price, and are asked for an honest review
@@ -58,9 +69,11 @@ export function founderCodeOk(code) {
 }
 /** Founding places paid for and not refunded. */
 export const founderPlacesTaken = () =>
-  db.prepare("SELECT COUNT(*) AS n FROM businesses WHERE plan = 'founder' AND paid_at != '' AND refunded_at = ''").get().n;
+  db.prepare("SELECT COUNT(*) AS n FROM businesses WHERE plan IN ('founder', 'founder_weekly') AND paid_at != '' AND refunded_at = ''").get().n;
 export const founderPlacesLeft = () => Math.max(0, FOUNDER_PLACES() - founderPlacesTaken());
-const founderPlanShown = () => { const p = PLANS().founder; return { ...p, total_cents: p.cents * p.payments, usual_cents: PLANS().once.cents }; };
+const founderPlanShown = (id = 'founder') => { const p = PLANS()[id]; return { ...p, total_cents: p.cents * p.payments, usual_cents: PLANS().once.cents }; };
+/** The founding plans a founding business sees: once, plus weekly halves where the owner agreed it. */
+const founderPlansFor = (b) => [founderPlanShown(), ...(weeklyAllowed(b) ? [founderPlanShown('founder_weekly')] : [])];
 /** What the private link's page shows. Nothing at all for a wrong code. */
 export function offerStatus(code) {
   if (!founderCodeOk(code)) return { ok: false };
@@ -69,8 +82,10 @@ export function offerStatus(code) {
 const isFounder = (b) => b.source === 'founder';
 /** The plan a business may pay: a founder gets the founding price while places last; nobody else ever can. */
 function allowedPlan(b, planId) {
-  if (isFounder(b) && founderPlacesLeft() > 0) return PLANS().founder;
-  return planFor(planId === 'founder' ? 'once' : planId);
+  if (isFounder(b) && founderPlacesLeft() > 0) {
+    return planId === 'founder_weekly' && weeklyAllowed(b) ? PLANS().founder_weekly : PLANS().founder;
+  }
+  return planFor(planId === 'founder' || planId === 'founder_weekly' ? 'once' : planId);
 }
 /**
  * The free trial (see "The free trial" below). Fourteen days with everything
@@ -88,7 +103,7 @@ export const PRICE_CENTS = () => PLANS().once.cents;
 /** Paid so far inside the refund window: all of it, or a monthly plan's first payment. */
 export const refundableCents = (b) => (planFor(b.plan).payments > 1 ? planFor(b.plan).cents : b.price_cents);
 /** What the signup page shows: both public plans, each with its total. Never the founding price. */
-export const publicPlans = () => Object.values(PLANS()).filter((p) => p.id !== 'founder').map((p) => ({ ...p, total_cents: planTotal(p) }));
+export const publicPlans = () => Object.values(PLANS()).filter((p) => !p.id.startsWith('founder')).map((p) => ({ ...p, total_cents: planTotal(p) }));
 // The listing itself once Apple has one (src/app-store.js finds it), the
 // store's front page until then. KAIRO_APP_URL still wins if set.
 export const APP_URL = () => String(process.env.KAIRO_APP_URL || appStoreUrl() || 'https://apps.apple.com/');
@@ -165,7 +180,7 @@ export async function startSignup(input, { ip = '' } = {}) {
   if (founder && founderPlacesLeft() <= 0) throw err(409, `All ${FOUNDER_PLACES()} founding places have been taken. You can still try Kairo free for 14 days at the normal price.`);
   if (founder) source = 'founder';
   else if (source === 'founder') source = '';
-  const plan = founder ? PLANS().founder : planFor(input.plan === 'founder' ? 'once' : input.plan);
+  const plan = founder ? PLANS().founder : planFor(String(input.plan || '').startsWith('founder') ? 'once' : input.plan);
 
   if (!name) throw err(400, 'Your name is required');
   if (businessName.length < 2) throw err(400, 'Your business name is required');
@@ -284,7 +299,7 @@ export async function beginCheckout(token, origin, planId = '') {
   const plan = planFor(b.plan);
   const session = await stripe.createCheckout({
     businessId: b.id, slug: b.slug, name: b.name, email: owner.email, priceCents: plan.cents, origin,
-    plan: plan.id, payments: plan.payments,
+    plan: plan.id, payments: plan.payments, interval: plan.interval || 'month',
   });
   db.prepare('UPDATE businesses SET stripe_session_id = ? WHERE id = ?').run(session.id, b.id);
   setState(b.id, 'payment_pending', session.id);
@@ -321,7 +336,7 @@ export async function onPaid({ sessionId, paymentIntent, amountTotal, subscripti
   if (subscription) {
     const plan = planFor(b.plan);
     try {
-      const r = await stripe.limitInstallments(subscription, plan.payments);
+      const r = await stripe.limitInstallments(subscription, plan.payments, plan.interval || 'month');
       record(b.id, 'plan:installments-set', `${plan.payments} payments, ends ${new Date(r.cancel_at * 1000).toISOString().slice(0, 10)}`);
     } catch (e) {
       record(b.id, 'plan:installments-failed', e.message);
@@ -350,7 +365,7 @@ export async function sendReceipt(businessId, paymentIntent, amountCents) {
     const r = await notify.emailReceipt(owner.email, {
       receiptNo: receiptNumber(b.id), ownerName: owner.name, businessName: b.name,
       amountCents: Number(amountCents) || b.price_cents, card, receiptUrl: card.receipt_url || '',
-      payments: planFor(b.plan).payments,
+      payments: planFor(b.plan).payments, interval: planFor(b.plan).interval || 'month',
     });
     record(b.id, r.ok ? 'receipt:sent' : 'receipt:failed', r.detail || '');
     return r;
@@ -907,7 +922,7 @@ export function trialFacts(b, owner = null) {
     endsAt: b.trial_ends_at,
     deletesAt: b.trial_deletes_at,
     // A founding trial's emails quote the founding price, the one its keep page charges.
-    plans: isFounder(b) && founderPlacesLeft() > 0 ? [founderPlanShown()] : publicPlans(),
+    plans: isFounder(b) && founderPlacesLeft() > 0 ? founderPlansFor(b) : publicPlans(),
   };
 }
 
@@ -947,7 +962,7 @@ export function keepStatus(connectToken) {
     deletes_at: b.trial_deletes_at,
     days_left: ends ? Math.max(0, Math.ceil((ends - Date.now()) / DAY_MS)) : null,
     // A founding signup keeps its trial at the founding price while places last.
-    plans: isFounder(b) && founderPlacesLeft() > 0 ? [founderPlanShown()] : publicPlans(),
+    plans: isFounder(b) && founderPlacesLeft() > 0 ? founderPlansFor(b) : publicPlans(),
     usual_cents: PLANS().once.cents,
   };
 }
@@ -963,7 +978,7 @@ export async function keepCheckout(connectToken, origin, planId = 'once') {
   const back = `${origin}/keep?t=${encodeURIComponent(b.connect_token)}`;
   const session = await stripe.createCheckout({
     businessId: b.id, slug: b.slug, name: b.name, email: owner.email, priceCents: plan.cents, origin,
-    plan: plan.id, payments: plan.payments,
+    plan: plan.id, payments: plan.payments, interval: plan.interval || 'month',
     successUrl: `${back}&paid=1`, cancelUrl: back, idemKey: `kairo-keep-${b.id}-${plan.id}`,
   });
   // The plan chosen is remembered with the session; the state stays a trial
@@ -988,7 +1003,7 @@ export async function keepTrial(b, { sessionId = '', paymentIntent = '', amountT
     if (subscription) {
       const plan = planFor(b.plan);
       try {
-        const r = await stripe.limitInstallments(subscription, plan.payments);
+        const r = await stripe.limitInstallments(subscription, plan.payments, plan.interval || 'month');
         record(b.id, 'plan:installments-set', `${plan.payments} payments, ends ${new Date(r.cancel_at * 1000).toISOString().slice(0, 10)}`);
       } catch (e) {
         record(b.id, 'plan:installments-failed', e.message);
@@ -1008,7 +1023,7 @@ export async function unlockTrial(businessId) {
   try {
     await shard.putSettings(b.slug, {
       plan_status: 'active',
-      plan_name: plan.payments > 1 ? `Kairo · ${plan.payments} monthly payments of $${(plan.cents / 100).toFixed(0)}` : 'Kairo',
+      plan_name: plan.payments > 1 ? `Kairo · ${plan.payments} ${plan.interval === 'week' ? 'weekly' : 'monthly'} payments of $${(plan.cents / 100).toFixed(0)}` : 'Kairo',
       plan_interval: 'once',
       plan_price_cents: String(b.price_cents),
       plan_started_at: new Date().toISOString().slice(0, 10),

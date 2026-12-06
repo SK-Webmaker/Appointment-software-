@@ -29,6 +29,7 @@ const foot = `<div class="foot"><a href="/terms">Terms</a> · <a href="/refunds"
 
 function planPicker(plans, usual) {
   const founder = plans.find((p) => p.id === 'founder');
+  const weekly = plans.find((p) => p.id === 'founder_weekly');
   // A founding signup keeps its trial at the founding price, and only that.
   if (founder) {
     return `<div class="plans" role="radiogroup" aria-label="How would you like to pay?">
@@ -36,7 +37,12 @@ function planPicker(plans, usual) {
       <div class="p-top"><span class="p-name">Founding price<span class="p-tag">Half price</span></span>
         <span class="p-price">${money(founder.cents)}<small> once</small></span></div>
       <div class="p-note">One payment${usual ? ` instead of ${money(usual)}` : ''}, then $0 a month, ever. In return, we'll ask you for an honest review after your first month.</div>
-    </label>
+    </label>${weekly ? `
+    <label class="plan"><input type="radio" name="plan" value="founder_weekly">
+      <div class="p-top"><span class="p-name">Founding price, over two weeks</span>
+        <span class="p-price">${money(weekly.cents)}<small> /week × ${weekly.payments}</small></span></div>
+      <div class="p-note">${money(weekly.cents)} today and ${money(weekly.cents)} a week later (${money(weekly.total_cents)} in all), then $0 a month, ever.</div>
+    </label>` : ''}
   </div>`;
   }
   const once = plans.find((p) => p.id === 'once');
@@ -107,7 +113,7 @@ async function render(error = '') {
       <p class="hint" style="text-align:center;margin-top:10px">Secure payment by Stripe. Card, Apple&nbsp;Pay or Google&nbsp;Pay.</p>
     </div>${foot}`;
   if (s.plans.some((p) => p.id === 'founder')) plan = 'founder';
-  app.querySelectorAll('input[name="plan"]').forEach((r) => r.addEventListener('change', () => { plan = ['monthly', 'founder'].includes(r.value) ? r.value : 'once'; }));
+  app.querySelectorAll('input[name="plan"]').forEach((r) => r.addEventListener('change', () => { plan = ['monthly', 'founder', 'founder_weekly'].includes(r.value) ? r.value : 'once'; }));
   app.querySelector('#pay').addEventListener('click', async (e) => {
     e.target.disabled = true; e.target.textContent = 'Opening secure payment…';
     try {

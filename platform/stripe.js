@@ -94,8 +94,10 @@ const dollars = (c) => `$${(c / 100).toFixed(2).replace(/\.00$/, '')}`;
  * plan, comes back and picks the other must get a new page, not Stripe's
  * refusal to reuse a key with different parameters.
  */
-export async function createCheckout({ businessId, slug, name, email, priceCents, currency = 'aud', origin, plan = 'once', payments = 1, successUrl = '', cancelUrl = '', idemKey = '' }) {
-  const monthly = plan === 'monthly';
+export async function createCheckout({ businessId, slug, name, email, priceCents, currency = 'aud', origin, plan = 'once', payments = 1, successUrl = '', cancelUrl = '', idemKey = '', interval = 'month' }) {
+  // Any plan of more than one payment is a subscription that stops after the last.
+  const monthly = payments > 1;
+  const unit = interval === 'week' ? 'week' : 'month';
   const total = priceCents * (monthly ? payments : 1);
   const common = {
     customer_email: email,
@@ -111,10 +113,10 @@ export async function createCheckout({ businessId, slug, name, email, priceCents
   const params = monthly ? {
     ...common,
     mode: 'subscription',
-    'custom_text[submit][message]': `${dollars(priceCents)} today, then ${dollars(priceCents)} a month for ${payments - 1} more months — ${dollars(total)} in all, then nothing. No commission${refundDays() > 0 ? `, and a full refund within ${refundDays()} days if Kairo isn't right for you` : ''}.`,
-    'line_items[0][price_data][recurring][interval]': 'month',
-    'line_items[0][price_data][product_data][name]': `Kairo — booking software for one salon (${payments} monthly payments)`,
-    'subscription_data[description]': `Kairo for ${name}: ${payments} monthly payments of ${dollars(priceCents)}, then nothing`,
+    'custom_text[submit][message]': `${dollars(priceCents)} today, then ${dollars(priceCents)} a ${unit} for ${payments - 1} more ${unit}${payments - 1 === 1 ? '' : 's'} — ${dollars(total)} in all, then nothing. No commission${refundDays() > 0 ? `, and a full refund within ${refundDays()} days if Kairo isn't right for you` : ''}.`,
+    'line_items[0][price_data][recurring][interval]': unit,
+    'line_items[0][price_data][product_data][name]': `Kairo — booking software for one salon (${payments} ${unit}ly payments)`,
+    'subscription_data[description]': `Kairo for ${name}: ${payments} ${unit}ly payments of ${dollars(priceCents)}, then nothing`,
     'subscription_data[metadata][business_id]': String(businessId),
     'subscription_data[metadata][installments]': String(payments),
   } : {
@@ -156,11 +158,11 @@ export function addMonthsUnix(unix, n) {
  * come next means exactly `payments` charges, never one more. No proration:
  * the last month is paid for and runs to its end.
  */
-export async function limitInstallments(subscriptionId, payments) {
+export async function limitInstallments(subscriptionId, payments, interval = 'month') {
   const sub = await call(`/subscriptions/${encodeURIComponent(subscriptionId)}`);
   const anchor = Number(sub.billing_cycle_anchor || sub.start_date || sub.created);
   if (!anchor) throw new Error('Stripe did not say when the plan started');
-  const cancelAt = addMonthsUnix(anchor, payments) - 86400;
+  const cancelAt = (interval === 'week' ? anchor + payments * 7 * 86400 : addMonthsUnix(anchor, payments)) - 86400;
   await call(`/subscriptions/${encodeURIComponent(subscriptionId)}`, {
     cancel_at: String(cancelAt), proration_behavior: 'none', 'metadata[installments]': String(payments),
   }, `kairo-installments-${subscriptionId}`);
