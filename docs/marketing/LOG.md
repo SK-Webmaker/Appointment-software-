@@ -2,6 +2,24 @@
 
 Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
 
+## 7 December 2026 — preview outreach (founding offer)
+
+- **Founding places:** 20 of 20 left (none paid yet). **Sales:** none.
+- **Replies:** 0 from businesses (2 cold pitches to us, ignored).
+  **Bounces:** 0 new.
+- **Follow-ups:** 9 founding follow-ups, in their threads, to the 2 and 3 Dec
+  first emails.
+- **Now free to try:** 5 sent, to the 24 Nov batch (follow-ups 8 days ago, no
+  reply, no bounce). That finishes the early batches.
+- **Found / Sent:** 0 new. The 4 pictures made on 4 Dec still answer 404
+  because the website hasn't published since 3 Dec, so no first email can go
+  with its picture; finding more today would only queue them. They go out as
+  soon as the owner presses Publish → Update in Lovable.
+- **Website track:** none sent.
+- **Emails from the inbox today:** 14 (cap 25).
+- **Founding trial (30 Nov):** the owner agreed it may pay the A$200 as two
+  weekly A$100 payments; added for that one account (platform e6a4f27).
+
 ## 6 December 2026 — weekly run
 
 - **Sales:** none. **Signups (Render log, 29 Nov–6 Dec):** 1 free trial,
