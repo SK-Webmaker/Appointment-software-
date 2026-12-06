@@ -2,6 +2,42 @@
 
 Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
 
+## 6 December 2026 — weekly run
+
+- **Sales:** none. **Signups (Render log, 29 Nov–6 Dec):** 1 free trial,
+  started 30 Nov through the founding link by a warm lead the owner messaged
+  (already logged). 0 paid.
+- **Site check:** clean. All 39 sitemap pages and `llms.txt` answer 200, name
+  no other booking platform and show $400 once or 3 × $150, matching the live
+  checkout; the old comparison addresses still answer 301. Google still shows
+  a stale "$410 once" snippet for `/salon-booking-software-australia`; the
+  live page has none.
+- **Positions (Google AU):** the site is indexed, but kairobookings.com isn't
+  in the top 10 for any target search (salon software no monthly fee, salon /
+  hair / beauty salon / barber booking software australia, cheap salon
+  booking software australia, booking software no commission, salon software
+  one off payment, booking software for photographers).
+- **Autocomplete (Google AU):** "booking software for photographers" leads,
+  with "booking system / scheduling software / online booking system for
+  photographers" behind it.
+- **Added:** `/booking-software-for-photographers` (my-creative-space
+  9d2c8e8): sessions of any length, a photo per session, a deposit (set
+  amount or percentage) with the balance on the day, approve-each-booking,
+  minimum notice; says plainly it doesn't plan travel, deliver galleries,
+  send contracts, sell packages or add a gap after a session. Linked from the
+  service-businesses hub and the massage page; in the sitemap and `llms.txt`.
+- **Publishing:** still stuck. Lovable shows the commit and `deploy_project`
+  returns "pending", but nothing since the 3 Dec deploy is live (the new
+  page, the homepage video and the outreach pictures all 404). The owner
+  needs to press Publish → Update in Lovable. IndexNow held until the page
+  is live.
+- **Visits (Lovable, 29 Nov–6 Dec):** 40 visitors, 40 page views. Sources:
+  direct 34, google.com 5, facebook 1. Countries: China 16, Singapore 9,
+  Australia 8, US 6, Hong Kong 1. Top pages: home 8, `/websites` 5.
+- **Outreach this week (30 Nov–4 Dec):** 13 first emails, 14 follow-ups,
+  10 "now free to try" emails, 0 replies, 0 new bounces. Founding places:
+  20 of 20 left.
+
 ## 4 December 2026 — preview outreach (founding offer)
 
 - **Founding places:** 20 of 20 left (none paid yet). **Sales:** none
