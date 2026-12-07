@@ -2,6 +2,21 @@
 
 Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
 
+## 8 December 2026 — preview outreach (founding offer)
+
+- **Founding places:** 20 of 20 left (none paid yet). **Sales:** none
+  (daily check: no `signup:` lines in the last 24 hours).
+- **Replies:** 0 from businesses. **Bounces:** 0 new.
+- **Follow-ups:** 0 due (no first emails went out on 4 Dec; the 2 and 3 Dec
+  ones were followed up yesterday).
+- **Website published:** the owner pressed Update; the 4 Dec pictures, the
+  photographers page and the homepage video are live.
+- **Sent:** 4 founding second-group first emails with their picture (the 4
+  found on 4 Dec). Mail-tester 9.2/10. 5 emails from the inbox today in all
+  (cap 25).
+- **Found:** 0 new today; new pictures would wait on the next manual publish.
+- **Website track:** none sent.
+
 ## 7 December 2026 — preview outreach (founding offer)
 
 - **Founding places:** 20 of 20 left (none paid yet). **Sales:** none.
