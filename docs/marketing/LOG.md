@@ -2,6 +2,25 @@
 
 Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
 
+## 9 December 2026 — preview outreach (founding offer)
+
+- **Founding places:** 20 of 20 left (none paid yet). **Sales:** none
+  (daily check: no `signup:` lines in the last 24 hours).
+- **Replies:** 0 from businesses. **Bounces:** 0 new. **Free website
+  check:** 0 real leads yet (2 test runs by us).
+- **Follow-ups:** 0 due (no first emails went out 4–6 Dec; the 8 Dec ones
+  are due 11–13 Dec).
+- **Found:** 5 that pass every check out of 13 looked at (Perth, Adelaide,
+  Hobart): 1 first group (a skin clinic that books by phone), 4 second group
+  (a day spa, two skin clinics, a day spa and beauty salon). Clinic pictures
+  carry only non-prescription treatments. Skipped: one spa with nothing dated
+  2025 or later, one whose price page no longer exists, sites with no
+  published email or no prices.
+- **Sent:** 5 founding first emails with their picture (1 first group, 4
+  second group). Pictures published and checked live first. Mail-tester
+  9.2/10. 6 emails from the inbox today in all (cap 25).
+- **Website track:** none sent.
+
 ## 8 December 2026 — preview outreach (founding offer)
 
 - **Founding places:** 20 of 20 left (none paid yet). **Sales:** none
