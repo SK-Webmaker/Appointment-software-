@@ -2,6 +2,27 @@
 
 Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
 
+## 10 December 2026 — preview outreach (founding offer)
+
+- **Founding places:** 20 of 20 left (none paid yet). **Sales:** none
+  (daily check: no `signup:` lines in the last 24 hours).
+- **Replies:** 0 from businesses. **Bounces:** 0 new. **Free website
+  check:** 0 real leads yet.
+- **Follow-ups:** 0 due (the 8 Dec emails are due 11–13 Dec).
+- **Found:** 3 that pass every check out of 19 looked at (Brisbane, Gold
+  Coast, Newcastle, Sunshine Coast, Wollongong), all second group: a day
+  spa and two massage and wellness clinics. Skipped: sites with nothing
+  dated 2025 or later, a tattoo site that only renders in a browser, price
+  lists too unclear to copy exactly, chains, mobile-only services, one
+  already emailed.
+- **Sent:** 3 founding second-group first emails with their picture
+  (published and checked live first). Mail-tester 8.7/10. 4 emails from the
+  inbox today in all (cap 25).
+- **Website track:** none sent.
+- **Instagram:** the refined Google Calendar reel (sharper, pacier, "comment
+  BOOK for a free booking page") and its caption were emailed to the owner
+  to post.
+
 ## 9 December 2026 — preview outreach (founding offer)
 
 - **Founding places:** 20 of 20 left (none paid yet). **Sales:** none
