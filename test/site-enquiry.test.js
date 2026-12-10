@@ -35,7 +35,7 @@ before(async () => {
     env: {
       CLICKSEND_API_BASE: base, CLICKSEND_USERNAME: 'u', CLICKSEND_API_KEY: 'k', CLICKSEND_FROM: '',
       RESEND_API_BASE: base, RESEND_API_KEY: 're_test', PLATFORM_FROM_EMAIL: 'Kairo <hi@kairo.test>',
-      KAIRO_SITE_ENQUIRY: JSON.stringify({ salon: { name: 'Ana', sms: '+61400000001', email: 'ana@salon.example', origins: [ORIGIN] } }),
+      KAIRO_SITE_ENQUIRY: JSON.stringify({ salon: { name: 'Ana', sms: '+61400000001', email: 'ana@salon.example', origins: [ORIGIN] }, emailonly: { name: 'Bo', email: 'owner@salon.example', origins: [ORIGIN] } }),
     },
   });
 });
@@ -87,11 +87,26 @@ test('another origin, or an unknown site, sends nothing', async () => {
 
 test('missing name or mobile is refused with a reason; the bot field is dropped silently', async () => {
   sms = []; mail = [];
-  const a = await post({ ...good, phone: '12' });
+  const a = await post({ ...good, phone: '', email: '' });
   assert.equal(a.status, 400);
-  assert.match((await a.json()).error, /mobile/);
+  assert.match((await a.json()).error, /mobile or email/);
+  assert.equal((await post({ ...good, phone: '12' })).status, 400);
   assert.equal((await post({ ...good, name: '' })).status, 400);
   const bot = await post({ ...good, website: 'http://spam' });
   assert.equal(bot.status, 200);
   assert.equal(sms.length + mail.length, 0);
+});
+
+test('email only: a site with no mobile set emails the owner, Reply-To the client', async () => {
+  sms = []; mail = [];
+  const r = await fetch(`${platform.base}/api/site-enquiry/emailonly`, {
+    method: 'POST', headers: { 'content-type': 'text/plain', origin: ORIGIN },
+    body: JSON.stringify({ name: 'Mia', contact: 'mia@example.com', message: 'Keen on nanoplasty in January.' }),
+  });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true, sms: false, email: true });
+  assert.equal(sms.length, 0);
+  assert.deepEqual(mail[0].to, ['owner@salon.example']);
+  assert.equal(mail[0].reply_to, 'mia@example.com');
+  assert.match(mail[0].text, /nanoplasty/);
 });

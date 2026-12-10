@@ -1,4 +1,5 @@
 // Website enquiries for sites we build that have no booking system of their own.
+// Replies go straight back to the client: the email's Reply-To is theirs.
 //
 // A client fills in the enquiry form on the business's website and presses
 // Send. This texts the enquiry to the owner's phone (the channel they actually
@@ -37,22 +38,28 @@ const clean = (v, max) => String(v ?? '').replace(/\r/g, '').trim().slice(0, max
 export function parseEnquiry(b) {
   if (clean(b?.website, 200)) return { spam: true }; // the hidden field only a bot fills in
   const name = clean(b?.name, 80).replace(/\s+/g, ' ');
-  const phone = clean(b?.phone, 30);
-  const email = clean(b?.email, 120);
+  // One "mobile or email" box on the form, or the two separately.
+  const contact = clean(b?.contact, 120);
+  let phone = clean(b?.phone, 30);
+  let email = clean(b?.email, 120);
+  if (contact) { if (contact.includes('@')) email = email || contact; else phone = phone || contact; }
   const message = clean(b?.message, 1500);
   if (!name) return { error: 'Please add your name.' };
-  if ((phone.match(/\d/g) || []).length < 8) return { error: 'Please add a mobile number so we can reply.' };
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'That email doesn’t look right.' };
+  if (phone && (phone.match(/\d/g) || []).length < 8) return { error: 'That mobile number looks too short.' };
+  if (!phone && !email) return { error: 'Please add your mobile or email so we can reply.' };
   if (!message) return { error: 'Please say what you’d like to book.' };
   return { enquiry: { name, phone, email, message } };
 }
 
-/** Text first, email as the backup. Ok if either one reached the owner. */
+/** Text first (where the owner has a mobile), email as well. Ok if either one reached the owner. */
 export async function deliver(site, e) {
-  const body = `New website enquiry\nFrom: ${e.name}\nMobile: ${e.phone}${e.email ? `\nEmail: ${e.email}` : ''}\n\n${e.message}`.slice(0, 1200);
+  const reach = [e.phone && `Mobile: ${e.phone}`, e.email && `Email: ${e.email}`].filter(Boolean).join('\n');
+  const body = `New website enquiry\nFrom: ${e.name}\n${reach}\n\n${e.message}`.slice(0, 1200);
+  const replyHow = [e.phone, e.email].filter(Boolean).join(' or ');
   const [sms, mail] = await Promise.all([
     site.sms ? sendSms(String(site.sms), body) : { ok: false, skipped: true, detail: 'no phone set' },
-    site.email ? sendEmail(String(site.email), `New website enquiry from ${e.name}`, `${body}\n\nReply to ${e.name} on ${e.phone}${e.email ? ` or ${e.email}` : ''}.`) : { ok: false, skipped: true, detail: 'no email set' },
+    site.email ? sendEmail(String(site.email), `New website enquiry from ${e.name}`, `${body}\n\nReply to ${e.name} on ${replyHow}.`, '', e.email || '') : { ok: false, skipped: true, detail: 'no email set' },
   ]);
   return { ok: Boolean(sms.ok || mail.ok), sms, email: mail };
 }

@@ -31,13 +31,13 @@ const CS_FROM = () => (process.env.CLICKSEND_FROM === undefined ? 'Kairo' : Stri
 const RESEND_API = () => process.env.RESEND_API_BASE || 'https://api.resend.com';
 const CLICKSEND_API = () => process.env.CLICKSEND_API_BASE || 'https://rest.clicksend.com/v3';
 
-export async function sendEmail(to, subject, text, html = '') {
+export async function sendEmail(to, subject, text, html = '', replyTo = '') {
   if (!RESEND_KEY() || !FROM()) return { ok: false, skipped: true, detail: 'platform email not configured (RESEND_API_KEY, PLATFORM_FROM_EMAIL)' };
   try {
     const res = await fetch(`${RESEND_API()}/emails`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${RESEND_KEY()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: FROM(), to: [to], subject, text, ...(html ? { html } : {}) }),
+      body: JSON.stringify({ from: FROM(), to: [to], subject, text, ...(html ? { html } : {}), ...(replyTo ? { reply_to: replyTo } : {}) }),
       signal: AbortSignal.timeout(15000),
     });
     if (res.ok) return { ok: true, detail: 'sent' };
