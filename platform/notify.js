@@ -1,6 +1,7 @@
 // The messages the platform itself sends: a six-digit code to an inbox and the
-// "your Kairo is ready" email. sendSms is kept and tested, but since 1.76.0
-// nothing calls it: the signup asks for the email code alone.
+// "your Kairo is ready" email. Since 1.76.0 the signup asks for the email code
+// alone; sendSms is now used by site-enquiry.js, which texts an owner the
+// enquiries from a website we built for them.
 //
 // These are the only messages Kairo the *platform* ever sends. Everything a
 // salon sends goes from the salon's own Resend and ClickSend accounts, from

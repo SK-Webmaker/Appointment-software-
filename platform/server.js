@@ -15,6 +15,7 @@ import * as signup from './signup.js';
 import * as stripe from './stripe.js';
 import * as shard from './shard.js';
 import * as connect from './connect.js';
+import * as siteEnquiry from './site-enquiry.js';
 import { appStoreId } from '../src/app-store.js';
 import { overview } from './overview.js';
 
@@ -65,6 +66,7 @@ const POLICIES = {
   verify: { limit: 30, windowMs: 15 * 60 * 1000 },
   checkout: { limit: 10, windowMs: 15 * 60 * 1000 },
   status: { limit: 600, windowMs: 60 * 1000 },
+  enquiry: { limit: 8, windowMs: 60 * 60 * 1000 },
   operator: { limit: 60, windowMs: 60 * 1000 },
   global: { limit: 900, windowMs: 60 * 1000 },
 };
@@ -187,6 +189,32 @@ async function api(req, res, url, ip) {
     if (over) { res.setHeader('Retry-After', String(over.retryAfterSec)); json(res, 429, { error: `Too many attempts — try again in ${Math.ceil(over.retryAfterSec / 60)} minutes.` }); return true; }
     return false;
   };
+
+  // A client's enquiry from a website we built: texted to the owner, emailed
+  // as a backup. See site-enquiry.js. Only the site's own origins may post.
+  const enq = p.match(/^\/api\/site-enquiry\/([a-z0-9-]{1,40})$/);
+  if (enq) {
+    const site = siteEnquiry.siteFor(enq[1]);
+    const allow = siteEnquiry.allowedOrigin(site, String(req.headers.origin || ''));
+    if (allow) {
+      res.setHeader('Access-Control-Allow-Origin', allow);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Max-Age', '86400');
+    }
+    if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return undefined; }
+    if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
+    if (!site || !allow) return json(res, 404, { error: 'Unknown site' });
+    if (limited('enquiry')) return undefined;
+    const parsed = siteEnquiry.parseEnquiry(await readJson(req));
+    if (parsed.spam) return json(res, 200, { ok: true });
+    if (parsed.error) return json(res, 400, { error: parsed.error });
+    const r = await siteEnquiry.deliver(site, parsed.enquiry);
+    console.log(`site-enquiry: ${enq[1]} sms=${r.sms.ok ? 'ok' : r.sms.detail} email=${r.email.ok ? 'ok' : r.email.detail}`);
+    if (!r.ok) return json(res, 502, { error: 'Couldn’t send just now. Please message on Instagram instead.' });
+    return json(res, 200, { ok: true, sms: r.sms.ok, email: r.email.ok });
+  }
 
   // ── the signup flow ──────────────────────────────────────────────────────
   if (p === '/api/price' && req.method === 'GET') {
