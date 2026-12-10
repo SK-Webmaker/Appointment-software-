@@ -2,6 +2,25 @@
 
 Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
 
+## 11 December 2026 — preview outreach (founding offer)
+
+- **Founding places:** 20 of 20 left (none paid yet). **Sales:** none
+  (daily check: no `signup:` lines in the last 24 hours).
+- **Replies:** 0 from businesses (1 automatic "we'll reply soon" note, no
+  action). **Bounces:** 0.
+- **Follow-ups:** 4 founding follow-ups sent (the 8 Dec batch).
+- **Found:** 5 that pass every check out of 34 looked at (Toowoomba,
+  Townsville, Darwin, Cairns, Geelong, Ballarat, Bendigo, Mornington
+  Peninsula): 2 first group (a salt therapy and massage studio, a massage and
+  beauty spa that takes requests by form), 3 second group (a skin and facial
+  salon, two day spas). Skipped: 6 already emailed, sites that block reading
+  or send to another city, price lists too unclear to pair, no year 2025 or
+  later.
+- **Sent:** 5 founding first emails with their picture (published and
+  checked live first). Mail-tester 9.2/10. 10 emails from the inbox this run
+  (cap 25).
+- **Website track:** none sent.
+
 ## 10 December 2026 — preview outreach (founding offer)
 
 - **Founding places:** 20 of 20 left (none paid yet). **Sales:** none
