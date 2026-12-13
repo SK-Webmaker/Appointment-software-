@@ -2,6 +2,24 @@
 
 Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
 
+## 14 December 2026 — preview outreach (founding offer)
+
+- **Founding places:** 20 of 20 left (none paid yet). **Sales:** none
+  (daily check: no `signup:` lines in the last 24 hours).
+- **Replies:** 0 from businesses (1 more automatic "we'll reply soon" note,
+  no action). **Bounces:** 0.
+- **Follow-ups:** 8 founding follow-ups sent (the 9 and 10 Dec batches).
+  The first six went about 20 seconds apart instead of 60–120; the rest
+  were spaced properly. No sign of harm, but keep the gap.
+- **Found:** 4 that pass every check out of 17 looked at (Hobart,
+  Launceston, Canberra, Mackay, Beaconsfield, Bendigo), all second group: two
+  skin clinics, a day spa and a massage clinic. Skipped: sites that block
+  reading or are down, no published email, no year 2025 or later, chains.
+- **Sent:** 4 founding second-group first emails with their picture
+  (published and checked live first). Mail-tester 9.2/10. 14 emails from the
+  inbox this run (cap 25).
+- **Website track:** none sent.
+
 ## 13 December 2026 — weekly run
 
 - **Sales:** none. **Signups (Render log, 6–13 Dec):** 0 started, 0 paid.
