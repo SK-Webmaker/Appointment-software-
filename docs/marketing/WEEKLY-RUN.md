@@ -145,9 +145,9 @@ summary — that is what the owner reads. **If there was a sale, say so first.**
 Every page is about the problem or the kind of business, never about another
 platform.
 
-1. `booking software for photographers` (Google AU autocomplete, 30 Nov).
-   Check first that Kairo suits sessions at a studio, deposits and a
-   balance paid later, and say plainly that it doesn't plan travel.
+1. `booking software for estheticians` (Google AU autocomplete, 13 Dec).
+   Australians mostly say "skin therapist" or "beauty therapist": check the
+   search is Australian before building, and link it from the clinic page.
 2. A cosmetic-tattoo booking page. The app covers consent, patch tests,
    deposits and photos, but autocomplete showed nothing for "cosmetic
    tattoo booking" on 30 Nov, so it waits.
@@ -174,6 +174,9 @@ Done: the four pages listed under "Pages about the monthly bill", `/guide`,
 `/booking-software-for-service-businesses`,
 `/cosmetic-clinic-booking-software-australia` and
 `/tattoo-booking-software-australia` (28 Nov 2026), and
-`/booking-software-for-massage-therapists` (30 Nov 2026).
+`/booking-software-for-massage-therapists` (30 Nov 2026),
+`/booking-software-for-photographers` (6 Dec 2026), and the service-businesses
+page retitled for "online booking system for small business australia"
+(13 Dec 2026).
 Still hidden on purpose: the `/features/*` pages (placeholders with `noindex`).
 Removed 22 Oct 2026: nine pages that named other platforms (they redirect).

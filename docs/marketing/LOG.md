@@ -2,6 +2,33 @@
 
 Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
 
+## 13 December 2026 — weekly run
+
+- **Sales:** none. **Signups (Render log, 6–13 Dec):** 0 started, 0 paid.
+- **Site check:** clean. All 40 sitemap pages and `llms.txt` answer 200, name
+  no other booking platform and show $400 once or 3 × $150, matching the live
+  checkout; the 13 old comparison addresses still answer 301.
+- **Positions (Google AU):** the site is indexed (home, support, legal, the
+  pricing calculator, the no-show policy), but kairobookings.com isn't in the
+  top 10 for any target search.
+- **Autocomplete (Google AU):** "online booking system for small business
+  australia" and "best booking system for small business australia" are new;
+  "booking software for estheticians" sits next to the photographers search.
+  Nothing yet for "cosmetic tattoo booking" or "switch salon software".
+- **Improved:** `/booking-software-for-service-businesses` (my-creative-space
+  0f0042c) now answers "online booking system for small business australia":
+  title, description, headline and first sentence, plus two FAQs (what to
+  look for; no app or account for clients). Same URL. Live, `llms.txt`
+  updated, IndexNow 200 (with the photographers and free website check pages,
+  which went live this week).
+- **Visits (Lovable, 6–13 Dec):** 33 visitors, 33 page views. Sources: direct
+  27, google.com 4, facebook 2. Countries: US 7, Australia 6, China 5, Hong
+  Kong 4, Singapore 4. Top pages: home 14, `/free-website-check` 2,
+  `/salon-pricing-calculator` 2.
+- **Outreach this week (7–11 Dec):** 17 first emails, 13 follow-ups, 5 "now
+  free to try" emails, 0 replies from businesses, 0 bounces. Founding places:
+  20 of 20 left.
+
 ## 11 December 2026 — preview outreach (founding offer)
 
 - **Founding places:** 20 of 20 left (none paid yet). **Sales:** none
