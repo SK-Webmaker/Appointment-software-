@@ -2,6 +2,14 @@
 
 Newest first. One entry per weekly run (see `WEEKLY-RUN.md`).
 
+## 14 December 2026 — first sale
+
+- **Sale:** the founding trial started on 30 Nov paid on 14 Dec (Render log
+  01:39 UTC: `signup: paid … from founder (founder_weekly, kept from a
+  trial)`). Source: the founding-offer link, sent by the owner to a warm
+  lead. Plan: the founding price as two weekly payments (A$200 in all);
+  this is the first. Founding places: 19 of 20 left.
+
 ## 14 December 2026 — preview outreach (founding offer)
 
 - **Founding places:** 20 of 20 left (none paid yet). **Sales:** none
