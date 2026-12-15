@@ -487,7 +487,10 @@ Kairo also builds websites (`.claude/skills/website-sale/SKILL.md`, and
 kairobookings.com/websites): A$350 once including the domain and the first
 year of hosting (then A$20 a year), or A$550 plus A$24.99 a month with
 updates done. We build a free demo first. Higher-value service businesses
-with a weak website are the people this pays off for.
+with a weak website are the people this pays off for. A business that
+already has a site and domain can take the A$249 refresh instead, and any
+of them can add weekly ready-to-post social posts for A$29 a month, cancel
+anytime (both in the skill).
 
 ### Who gets a website email
 

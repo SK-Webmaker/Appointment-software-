@@ -1,6 +1,6 @@
 ---
 name: website-sale
-description: Selling small-business websites built in Lovable, paid by Stripe payment link (AUD). Two plans, both hosted by us. "setup": A$350 today (includes first year of hosting and domain), then A$20/year from month 12. "managed": A$550 + A$24.99 first month today, then A$24.99/month with unlimited routine updates. Use when the owner says "new website for <business>", "send <business> the payment link", "check website payments", "set up <business>" or "update <business>: <change>".
+description: Selling small-business websites built in Lovable, paid by Stripe payment link (AUD). Two plans, both hosted by us, plus a A$249 refresh for clients who already have a domain and A$29/month weekly ready-to-post social posts. "setup": A$350 today (includes first year of hosting and domain), then A$20/year from month 12. "managed": A$550 + A$24.99 first month today, then A$24.99/month with unlimited routine updates. Use when the owner says "new website for <business>", "send <business> the payment link", "check website payments", "set up <business>" or "update <business>: <change>".
 ---
 
 # Website sales: two plans (prices in AUD)
@@ -13,6 +13,13 @@ The website hand-off (ZIP) option is retired. Every site now stays hosted by us,
 | `managed` (Website + Ongoing Management) | A$574.99 (A$550 setup + A$24.99 month 1) | A$24.99/month | Unlimited routine updates to existing content. New pages, redesigns and new features quoted separately |
 
 In both plans the domain is registered to the client and belongs to them. Ask the owner which plan if they don't say.
+
+**Two more prices (owner, 15 Dec 2026):**
+
+| Offer | Price | Notes |
+|---|---|---|
+| `refresh` (Website Refresh): the client already has a site and domain; we rebuild it and point their domain at the new one | A$249 once, includes year 1 hosting; then A$20/year | Normal setup is A$350, so say it isn't the full website fee. They keep their domain and email: they change two DNS records (we send the values Lovable shows, or walk them through it on a short call). Link: `stripe-link.sh "<Business>" <email> once-249` |
+| `posts` (Weekly Posts) | A$29/month, cancel anytime | Each week, an email with about 5 ready-to-post designs (single posts and carousels) built from the client's own photos, logo and colours, with captions; a seasonal campaign when they ask. They choose what to post. Link: `stripe-link.sh "<Business>" <email> monthly-29` |
 
 **Reusable links** (the owner sends these to any client; checkout asks for "Business name"):
 - Website Setup: https://buy.stripe.com/fZu8wO0rQ2Xp5mE7o6cfK05 (plink_1UPbgAA3ztX1T5c45DZrNWEw)
