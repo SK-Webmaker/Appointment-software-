@@ -23,7 +23,7 @@ export const SITE = {
   email: "baysidepressurecleaning@hotmail.com",
   hours: "7 am – 6 pm",
   days: "Weekdays & weekends",
-  url: "https://bayside-pressure-cleaning.lovable.app",
+  url: "https://bayside-pressure-cleaning-mentone.lovable.app",
   maps: "https://maps.google.com/maps?cid=13401399234086104949",
   facebook: "https://www.facebook.com/730933806767460",
   instagram: "https://www.instagram.com/baysidepressurecleaning_/",

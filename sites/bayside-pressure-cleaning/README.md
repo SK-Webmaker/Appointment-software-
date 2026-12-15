@@ -5,7 +5,7 @@ for Bayside Pressure Cleaning (Lucas, Mentone VIC): their own content and
 photos, made into a premium, animated one-page site built around one call
 to action: **get a free quote**.
 
-Live: https://bayside-pressure-cleaning.lovable.app
+Live: https://bayside-pressure-cleaning-mentone.lovable.app
 
 ## What's on the page
 
