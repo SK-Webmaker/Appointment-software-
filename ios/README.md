@@ -97,3 +97,21 @@ APIs here need no second, back-compatible version of themselves.
 No offline mode, no local database, no second copy of the booking logic. A
 salon that cannot reach the internet cannot take an online booking either, and
 a cached calendar that disagrees with the real one is worse than no calendar.
+
+## Home Screen widget
+
+`KairoWidget/` is a WidgetKit extension ("Today"): small, medium and large on
+the Home Screen, plus rectangular, inline and circular on the Lock Screen. It
+shows who is in the chair, who is next, and the rest of the day, in each team
+member's colour. Tapping it opens the app on today (`kairo://calendar?date=`).
+
+The widget cannot read the web view's cookie. When the page says it is signed
+in, the app has the page ask the salon for a widget key
+(`POST /api/app/widget-key`) and keeps it in a keychain group the widget
+shares (`Shared/TodayBook.swift`). The key reads `GET /api/app/today` and
+nothing else; the salon keeps only its hash, and it stops working on sign-out,
+a password change or "sign out everywhere".
+
+CI draws the widget's own views to PNGs on the simulator (the "widget
+pictures" job, artifact `widget-pictures`), which is how it is checked
+without a Mac.
