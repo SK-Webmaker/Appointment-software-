@@ -203,18 +203,23 @@ struct MediumToday: View {
             VStack(alignment: .leading, spacing: 0) {
                 DayHeader(book: book, now: now, size: 34)
                 Spacer(minLength: 0)
-                Text(summary(ahead: ahead.count))
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                KairoBadge(size: 18).padding(.top, 8)
+                if book.total > 0 {
+                    Text(summary(ahead: ahead.count))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, 8)
+                }
+                KairoBadge(size: 18)
             }
             .frame(width: 92, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 6) {
                 if ahead.isEmpty {
-                    DayDone(book: book)
+                    Spacer(minLength: 0)
+                    DayDone(book: book, icon: true)
+                    Spacer(minLength: 0)
                 } else {
                     ForEach(ahead.prefix(3)) { b in
                         BookingRow(booking: b, book: book, live: b.start <= now)
@@ -227,7 +232,6 @@ struct MediumToday: View {
     }
 
     private func summary(ahead: Int) -> String {
-        if book.total == 0 { return "No bookings" }
         if ahead == 0 { return "\(book.total) booked, all done" }
         return ahead == book.total ? "\(book.total) booked" : "\(ahead) of \(book.total) to go"
     }
@@ -239,23 +243,25 @@ struct LargeToday: View {
 
     var body: some View {
         let ahead = book.ahead(of: now)
-        let shown = Array(ahead.prefix(6))
+        let shown = Array(ahead.prefix(5))
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 DayHeader(book: book, now: now, size: 34)
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 6) {
                     KairoBadge(size: 22)
-                    Text(book.total == 0 ? "No bookings" : "\(book.done(by: now)) done · \(ahead.count) to go")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
+                    if book.total > 0 {
+                        Text("\(book.done(by: now)) done · \(ahead.count) to go")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             .padding(.bottom, 10)
 
             if shown.isEmpty {
                 Spacer(minLength: 0)
-                DayDone(book: book).frame(maxWidth: .infinity, alignment: .leading)
+                DayDone(book: book, icon: true)
                 Spacer(minLength: 0)
             } else {
                 VStack(spacing: 6) {
@@ -361,9 +367,17 @@ struct BookingRow: View {
 /// Nothing left today: say so, and what tomorrow looks like.
 struct DayDone: View {
     let book: TodayBook
+    var icon = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
+            if icon {
+                Image(systemName: book.total == 0 ? "calendar" : "checkmark.circle.fill")
+                    .font(.system(size: 22, weight: .regular))
+                    .foregroundStyle(Color.kairoAccent)
+                    .widgetAccentable()
+                    .padding(.bottom, 4)
+            }
             Text(book.total == 0 ? "No bookings today" : "That's everyone")
                 .font(.system(size: 14, weight: .semibold))
             if let first = book.tomorrow.first, book.tomorrow.count > 0 {
@@ -452,7 +466,8 @@ struct InlineToday: View {
 
     var body: some View {
         if let first = book.ahead(of: now).first {
-            Label("\(book.time(first.start)) \(first.client)", systemImage: "calendar")
+            Label(first.start <= now ? "Now · \(first.client)" : "\(book.time(first.start)) · \(first.client)",
+                  systemImage: "calendar")
         } else {
             Label(book.total == 0 ? "No bookings today" : "All done today", systemImage: "calendar")
         }
