@@ -28,6 +28,10 @@ targets:
     platform: iOS
     sources:
       - path: Kairo
+      - path: Shared
+    dependencies:
+      # The Home Screen widget, embedded in the app (Embed Foundation Extensions).
+      - target: KairoWidget
     info:
       path: Kairo/Info.plist
       properties:
@@ -45,6 +49,10 @@ targets:
         NSCameraUsageDescription: Take a photo of a client's hair for their record.
         NSPhotoLibraryUsageDescription: Attach a photo from your library to a client's record.
         NSFaceIDUsageDescription: Unlock Kairo without typing your password.
+        # kairo://calendar?date=… is how the Home Screen widget opens the day.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.kairobookings.kairo
+            CFBundleURLSchemes: [kairo]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kairobookings.kairo
@@ -88,3 +96,34 @@ targets:
           - applinks:kairobookings.com
           - applinks:*.kairobookings.com
           - webcredentials:kairobookings.com
+        # Shared with the widget: the key it reads today's book with
+        # (ios/Shared/TodayBook.swift). The only group listed, in both
+        # targets, so an item saved without naming a group lands here.
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.kairobookings.kairo.shared
+
+  # Today's bookings on the Home Screen and Lock Screen (ios/KairoWidget).
+  KairoWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: KairoWidget
+      - path: Shared
+    info:
+      path: KairoWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Kairo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kairobookings.kairo.widget
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+    entitlements:
+      path: KairoWidget/KairoWidget.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.kairobookings.kairo.shared

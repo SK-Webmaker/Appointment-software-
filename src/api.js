@@ -4070,6 +4070,100 @@ route('DELETE', '/api/app/devices/:id', async ({ params, user }) => {
   return { ok: true };
 });
 
+// ---------------------------------------------------------------------------
+// The Home Screen widget (ios/KairoWidget)
+//
+// The widget runs outside the app and cannot read the web view's cookie, so
+// the app asks for a widget key once, from inside the signed-in page, and
+// keeps it in the iPhone's keychain. The key opens exactly one door: today's
+// book, read-only.
+// ---------------------------------------------------------------------------
+
+const widgetKeyHash = (key) => crypto.createHash('sha256').update(String(key)).digest('hex');
+
+/** The person a widget key belongs to, or null. A retired session retires the key too. */
+function widgetUser(req) {
+  const m = /^Bearer ([a-f0-9]{64})$/.exec(String(req.headers.authorization || ''));
+  if (!m) return null;
+  const row = db.prepare(
+    `SELECT w.id AS key_id, w.token_version AS key_version, u.id, u.token_version
+       FROM widget_keys w JOIN users u ON u.id = w.user_id WHERE w.key_hash = ?`
+  ).get(widgetKeyHash(m[1]));
+  return row && row.key_version === row.token_version ? row : null;
+}
+
+route('POST', '/api/app/widget-key', async ({ req, user }) => {
+  const b = checkBody(await readJson(req), { name: s.str(80) });
+  const key = crypto.randomBytes(32).toString('hex');
+  db.prepare('INSERT INTO widget_keys (user_id, key_hash, token_version, name) VALUES (?, ?, ?, ?)')
+    .run(user.id, widgetKeyHash(key), user.token_version, str(b.name, 80));
+  // A reinstall mints a new key and the old one is never seen again: keep the
+  // newest few, so the table cannot grow without end.
+  db.prepare(
+    `DELETE FROM widget_keys WHERE user_id = ? AND id NOT IN
+       (SELECT id FROM widget_keys WHERE user_id = ? ORDER BY id DESC LIMIT 5)`
+  ).run(user.id, user.id);
+  return { key };
+});
+
+/** Signing out on the phone: the key it holds stops working. */
+route('DELETE', '/api/app/widget-key', async ({ req }) => {
+  const who = widgetUser(req);
+  if (who) db.prepare('DELETE FROM widget_keys WHERE id = ?').run(who.key_id);
+  return { ok: true };
+}, { auth: false });
+
+/**
+ * Today's book, for the widget. Times come twice: as the salon's own clock
+ * minutes (what is printed) and as instants (what the widget schedules on).
+ */
+route('GET', '/api/app/today', async ({ req }) => {
+  const who = widgetUser(req);
+  if (!who) throw httpError(401, 'Not signed in');
+  const over = rateHit('authed', `w${who.id}:${clientIp(req)}`);
+  if (over) throw httpError(429, 'Too many requests');
+  db.prepare("UPDATE widget_keys SET last_used_at = datetime('now') WHERE id = ?").run(who.key_id);
+
+  const tz = getSetting('business_tz', '');
+  const now = bizNow();
+  const ms = Date.now();
+  // Every zone is a whole number of minutes from UTC, so the start of this
+  // minute is the same instant here and in the salon.
+  const at = (dayOffset, min) => ms - (ms % 60000) + (dayOffset * 1440 + min - now.min) * 60000;
+  const tomorrow = addDaysStr(now.date, 1);
+  const rows = db.prepare(
+    `${APPT_SELECT} WHERE a.date IN (?, ?) AND a.status IN ('booked', 'confirmed', 'completed')
+     ORDER BY a.date, a.start_min, a.id`
+  ).all(now.date, tomorrow);
+  const shortName = (full) => {
+    const [first = '', ...rest] = String(full || '').trim().split(/\s+/);
+    const last = rest.length ? rest[rest.length - 1] : '';
+    return first ? (last ? `${first} ${last[0].toUpperCase()}.` : first) : 'Walk-in';
+  };
+  const today = rows.filter((a) => a.date === now.date).map((a) => ({
+    id: a.id,
+    start_min: a.start_min,
+    end_min: a.end_min,
+    starts_at: at(0, a.start_min),
+    ends_at: at(0, a.end_min),
+    client: shortName(a.client_name),
+    service: a.services_summary || a.service_name || '',
+    staff: a.staff_name || '',
+    color: /^#[0-9a-f]{6}$/i.test(a.staff_color || '') ? a.staff_color : '',
+    status: a.status,
+  }));
+  const next = rows.filter((a) => a.date === tomorrow);
+  return {
+    salon: getSetting('business_name', ''),
+    tz: isValidTimeZone(tz) ? tz : '',
+    date: now.date,
+    now: ms,
+    appointments: today.slice(0, 40),
+    total: today.length,
+    tomorrow: { date: tomorrow, count: next.length, first_at: next.length ? at(1, next[0].start_min) : null },
+  };
+}, { auth: false });
+
 /** So the owner can prove to themselves that push works, rather than hope. */
 route('POST', '/api/app/push/test', async ({ user }) => {
   if (!pushConfigured()) throw httpError(400, "Phone notifications aren't switched on for this server yet.");

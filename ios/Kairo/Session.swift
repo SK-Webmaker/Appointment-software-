@@ -88,6 +88,18 @@ final class Session: ObservableObject {
     /// A universal link. Only a link to *this* salon is followed: a link to a
     /// different one is somebody else's booking page and belongs in Safari.
     func open(url: URL) {
+        // The Home Screen widget: kairo://calendar?date=2026-12-17 opens that
+        // day. Nothing else under kairo:// goes anywhere but the app itself.
+        if url.scheme?.lowercased() == "kairo" {
+            guard !host.isEmpty else { return }
+            let date = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "date" }?.value ?? ""
+            if url.host == "calendar" {
+                let valid = date.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", options: .regularExpression) != nil
+                pendingPath = valid ? "/#/calendar?date=\(date)" : "/#/calendar"
+            }
+            return
+        }
         guard !host.isEmpty, let h = url.host?.lowercased(), h == host else {
             UIApplication.shared.open(url)
             return

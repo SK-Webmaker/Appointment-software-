@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import UserNotifications
+import WidgetKit
 
 /// Kairo on the phone.
 ///
@@ -14,6 +15,7 @@ import UserNotifications
 struct KairoApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var session = Session()
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
@@ -24,6 +26,11 @@ struct KairoApp: App {
                     if let url = activity.webpageURL { session.open(url: url) }
                 }
                 .task { delegate.session = session }
+        }
+        // A booking moved or added in the app shows on the widget as soon as
+        // the owner goes back to the Home Screen, not half an hour later.
+        .onChange(of: phase) { _, now in
+            if now == .background { WidgetCenter.shared.reloadAllTimelines() }
         }
     }
 }

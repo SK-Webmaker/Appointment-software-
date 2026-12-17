@@ -861,6 +861,24 @@ function migrate() {
     CREATE INDEX IF NOT EXISTS kai_chats_user ON kai_chats(user_id, updated_at);
   `);
 
+  // The Home Screen widget on the owner's iPhone (ios/KairoWidget). A widget
+  // cannot see the app's web-view cookie, so it carries its own key. The key
+  // reads today's book and nothing else, only its hash is kept, and it dies
+  // with every other session when the password changes or "sign out
+  // everywhere" is pressed (token_version, as for cookies).
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS widget_keys (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      key_hash      TEXT NOT NULL UNIQUE,
+      token_version INTEGER NOT NULL DEFAULT 0,
+      name          TEXT NOT NULL DEFAULT '',
+      last_used_at  TEXT NOT NULL DEFAULT '',
+      created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_widget_keys_user ON widget_keys(user_id);
+  `);
+
 
   // Added after booking_invites shipped: a per-invite payment link, and the
   // proof that the client opened it.

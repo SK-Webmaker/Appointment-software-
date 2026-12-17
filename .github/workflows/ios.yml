@@ -245,8 +245,20 @@ jobs:
             # show what the signed app would have carried.
             cp -R build/Kairo.xcarchive build/Unfixed.xcarchive
           fi
+          # Xcode expands $(AppIdentifierPrefix) when it signs. This signing is
+          # by hand, so it is expanded here, for the app and for the widget.
+          for t in Kairo KairoWidget; do
+            sed 's/[$](AppIdentifierPrefix)/'"$APPLE_TEAM_ID"'./g' "$t/$t.entitlements" > "build/$t.entitlements"
+          done
+          # The widget is inside the app, so it is signed first: signing the
+          # app seals whatever is in it at that moment.
+          WIDGET="$APP/PlugIns/KairoWidget.appex"
+          if [ -d "$WIDGET" ]; then
+            codesign --force --sign - --timestamp=none --generate-entitlement-der \
+              --entitlements build/KairoWidget.entitlements "$WIDGET"
+          fi
           codesign --force --sign - --timestamp=none --generate-entitlement-der \
-            --entitlements Kairo/Kairo.entitlements "$APP"
+            --entitlements build/Kairo.entitlements "$APP"
           echo "Entitlements now in the archived app:"
           codesign -d --entitlements - --xml "$APP"
 
@@ -306,6 +318,12 @@ jobs:
           grep -q 'com.apple.developer.associated-domains' build/signed.txt \
             || { echo "::error::The signed app has no associated domains, so booking links would not open it. Not uploading."; exit 1; }
           echo "Push (production) and associated domains are in the signed app."
+          WIDGET=build/check/Payload/Kairo.app/PlugIns/KairoWidget.appex
+          [ -d "$WIDGET" ] \
+            || { echo "::error::The Home Screen widget is missing from the signed app. Not uploading."; exit 1; }
+          codesign -d --entitlements - --xml "$WIDGET" 2>/dev/null | grep -q 'com.kairobookings.kairo.shared' \
+            || { echo "::error::The widget cannot share the app's keychain, so it could never show a booking. Not uploading."; exit 1; }
+          echo "The widget is in the signed app and shares its keychain."
           if [ "${{ inputs.check_only }}" = "true" ]; then
             echo "check_only: nothing uploaded."
             exit 0

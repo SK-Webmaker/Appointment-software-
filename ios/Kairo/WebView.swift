@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import UIKit
+import WidgetKit
 
 /// The workspace itself, and the sign-in in front of it.
 ///
@@ -77,6 +78,9 @@ struct KairoWebView: UIViewRepresentable {
 
     func updateUIView(_ web: WKWebView, context: Context) {
         context.coordinator.session = session
+        // The last link has been followed and cleared: the same one may come
+        // again (the widget tapped twice on the same day) and must load again.
+        if session.pendingPath == nil { context.coordinator.lastPath = nil }
         // A notification tap or a universal link asked for a particular page.
         // Cleared on the next turn of the loop, never during this one: writing
         // to an @Published inside updateUIView is a state change during a view
@@ -183,6 +187,9 @@ struct KairoWebView: UIViewRepresentable {
             let s = session
             MainActor.assumeIsolated { s.signOut() }
             tokenSent = false
+            // The widget stops showing this salon's day, on the phone and at the salon.
+            TodayFetch.revoke()
+            WidgetCenter.shared.reloadAllTimelines()
             DispatchQueue.main.async { webView.load(URLRequest(url: KairoAddress.frontDoor)) }
         }
 
@@ -331,6 +338,9 @@ struct KairoWebView: UIViewRepresentable {
                         "window.kairoPush = Object.assign(window.kairoPush || {}, { permission: '\(allowed)' }); window.dispatchEvent(new Event('kairo-push'));",
                         completionHandler: nil)
                 }
+                ensureWidgetKey()
+            case "widget-key":
+                keepWidgetKey(body["key"] as? String, from: message.frameInfo)
             case "signed-out":
                 if let web { backToSignIn(web) }
             case "retry":
@@ -338,6 +348,43 @@ struct KairoWebView: UIViewRepresentable {
             default:
                 break
             }
+        }
+
+        /// The Home Screen widget needs its own key to today's book, because it
+        /// cannot see this web view's cookie. Asked for once per salon, by the
+        /// signed-in page itself, so the cookie never leaves the web view.
+        private func ensureWidgetKey() {
+            let host = savedHost
+            guard !host.isEmpty, let web, web.url?.host?.lowercased() == host else { return }
+            if WidgetKey.load()?.host == host {
+                WidgetCenter.shared.reloadAllTimelines()
+                return
+            }
+            let name = Coordinator.jsString(UIDevice.current.name)
+            web.evaluateJavaScript("""
+            (function () {
+              fetch('/api/app/widget-key', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ name: \(name) })
+              }).then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (d) {
+                  if (d && d.key) window.webkit.messageHandlers.kairo.postMessage({ type: 'widget-key', key: d.key });
+                }).catch(function () {});
+            })();
+            """, completionHandler: nil)
+        }
+
+        /// Only this phone's own salon, in the page itself, can hand over a key.
+        private func keepWidgetKey(_ key: String?, from frame: WKFrameInfo) {
+            let host = savedHost
+            guard let key, frame.isMainFrame, !host.isEmpty,
+                  frame.securityOrigin.protocol == "https",
+                  frame.securityOrigin.host.lowercased() == host,
+                  key.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else { return }
+            WidgetKey(host: host, key: key).save()
+            WidgetCenter.shared.reloadAllTimelines()
         }
     }
 }
