@@ -32,6 +32,9 @@ targets:
     dependencies:
       # The Home Screen widget, embedded in the app (Embed Foundation Extensions).
       - target: KairoWidget
+    scheme:
+      testTargets:
+        - KairoWidgetPictures
     info:
       path: Kairo/Info.plist
       properties:
@@ -127,3 +130,17 @@ targets:
       properties:
         keychain-access-groups:
           - $(AppIdentifierPrefix)com.kairobookings.kairo.shared
+
+  # Draws the widget to PNGs on the simulator, so it can be looked at without
+  # a Mac (.github/workflows/ios.yml, "widget pictures"). Not shipped.
+  KairoWidgetPictures:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: KairoWidgetPictures
+      - path: Shared
+      - path: KairoWidget/TodayWidget.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kairobookings.kairo.widgetpictures
+        GENERATE_INFOPLIST_FILE: YES

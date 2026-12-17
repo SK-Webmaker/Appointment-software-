@@ -83,6 +83,42 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             build
 
+  # The widget's own SwiftUI views, drawn to PNGs on the simulator and kept as
+  # the run's "widget-pictures" artifact. How the widget is looked at without
+  # a Mac. Draws only: it cannot fail on how something looks.
+  pictures:
+    name: widget pictures
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Draw the widget on the simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          echo "Simulator: $SIM"
+          TEST_RUNNER_WIDGET_PICTURES="$PWD/build/pictures" xcodebuild test \
+            -project Kairo.xcodeproj \
+            -scheme Kairo \
+            -destination "id=$SIM" \
+            -only-testing:KairoWidgetPictures \
+            CODE_SIGNING_ALLOWED=NO
+          ls -la build/pictures
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: widget-pictures
+          path: ios/build/pictures
+
   testflight:
     name: archive and upload
     if: github.event_name == 'release' || inputs.ship || inputs.check_only
