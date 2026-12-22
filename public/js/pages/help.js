@@ -6,6 +6,7 @@
 import { esc, icon } from '../ui.js';
 import { state } from '../app.js';
 import { guideUrl, SUPPORT_EMAIL } from '../help.js';
+import { openFeedback } from '../feedback.js';
 import { videoCard, wireVideos } from '../video.js';
 
 const TOPICS = [
@@ -83,6 +84,8 @@ export async function renderHelp(container) {
         Nothing is lost — it starts from what you have now.</div>
       <a class="btn" href="#/settings?open=account">${icon('settings', 14)} Settings → Account &amp; data</a>
     </div>
+    <div class="help-foot">Got an idea, or something that could work better?
+      <button type="button" id="help-feedback">Give feedback</button></div>
     <div class="help-foot">Kairo v${esc(state.version || '')}</div>`;
 
   wireVideos(container);
@@ -91,6 +94,7 @@ export async function renderHelp(container) {
     location.hash = '#/dashboard';
     setTimeout(() => runTour({ force: true }), 600);
   });
+  container.querySelector('#help-feedback').addEventListener('click', openFeedback);
   container.querySelector('#help-kai').addEventListener('click', async () => {
     const { open } = await import('../kai.js');
     open();

@@ -828,8 +828,35 @@ const MUTATIONS = {
   },
   'shared-send-uses-kairos-name-not-theirs': {
     file: 'src/notify.js', suites: ['shared-sender'],
-    find: "      from: fromHeader(getSetting('business_name', 'Bookings'), from),",
+    find: "      from: fromHeader(fromName, from),",
     replace: '      from,',
+  },
+  // Give feedback. It must reach Kairo, answerable, from Kairo's own account,
+  // and an owner must never be thanked for words that went nowhere.
+  'feedback-spends-the-salons-own-email-account': {
+    file: 'src/feedback.js', suites: ['feedback'],
+    find: 'sender: kairoSender() || emailSender()',
+    replace: 'sender: emailSender()',
+  },
+  'feedback-cannot-be-replied-to': {
+    file: 'src/feedback.js', suites: ['feedback'],
+    find: "fromName: 'Kairo feedback', replyTo: from,",
+    replace: "fromName: 'Kairo feedback', replyTo: '',",
+  },
+  'feedback-thanks-them-when-it-did-not-send': {
+    file: 'src/feedback.js', suites: ['feedback'],
+    find: 'return { ok: r.ok, detail: r.detail };',
+    replace: 'return { ok: true, detail: r.detail };',
+  },
+  'feedback-refused-from-a-paused-salon': {
+    file: 'server.js', suites: ['feedback'],
+    find: '(auth\\/(login|logout)|feedback)$/',
+    replace: '(auth\\/(login|logout))$/',
+  },
+  'feedback-can-empty-the-shared-email-allowance': {
+    file: 'src/api.js', suites: ['feedback'],
+    find: "if (rateHit('feedback_day', currentTenant().slug || 'single')) {",
+    replace: 'if (false) {',
   },
   'checklist-still-blocks-when-sending-works': {
     file: 'src/checklist.js', suites: ['shared-sender'],

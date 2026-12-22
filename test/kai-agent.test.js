@@ -323,7 +323,7 @@ test('the action reference covers every owner route that is not deliberately kep
   const { catalogue } = await import('../src/kai-catalogue.js');
   const offered = new Set(catalogue().map((a) => `${a.method} ${a.path}`));
   const src = fs.readFileSync(path.join(ROOT, 'src', 'api.js'), 'utf8');
-  const kept = /^\/api\/(auth|public|ask|kai|app|setup|demo|edge|platform)\b|^\/api\/account\/(delete|refund|profile)|^\/api\/settings\/reset-demo|\/export$|^\/api\/clients\/(import|parse-sheet)|^\/api\/services\/import|^\/api\/photos\/:id$|\/photos$|^\/api\/sms\/(connect|own-number|login)|^\/api\/version|^\/api\/backup\/download/;
+  const kept = /^\/api\/(auth|public|ask|kai|app|setup|demo|edge|platform)\b|^\/api\/account\/(delete|refund|profile)|^\/api\/settings\/reset-demo|\/export$|^\/api\/clients\/(import|parse-sheet)|^\/api\/services\/import|^\/api\/photos\/:id$|\/photos$|^\/api\/sms\/(connect|own-number|login)|^\/api\/version|^\/api\/backup\/download|^\/api\/feedback$/;
   const missing = [];
   for (const m of src.matchAll(/^route\('([A-Z]+)', '([^']+)'/gm)) {
     if (kept.test(m[2])) continue;

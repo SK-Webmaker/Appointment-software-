@@ -112,7 +112,7 @@ All optional. With none set, it works as described with the defaults.
 | `KAIRO_LOGIN_HOST` | `login.<base domain>` | The front door's address |
 | `KAIRO_SITE_URL` | `https://<base domain>` | "Back to the website" and footer links |
 | `KAIRO_SIGNUP_URL` | `https://kairo-platform.onrender.com/start` | "Get started" |
-| `KAIRO_SUPPORT_EMAIL` | `support@<base domain>` | Where owners without a confirmed email are sent for help |
+| `KAIRO_SUPPORT_EMAIL` | `support@<base domain>` | Where owners without a confirmed email are sent for help, and where **Give feedback** messages arrive |
 | `KAIRO_LOGIN_TURNSTILE_SITE_KEY` + `KAIRO_LOGIN_TURNSTILE_SECRET` | unset (off) | Cloudflare "I am human" check. Both must be set. Add `login.kairobookings.com` to the widget's hostnames |
 
 On the website (the `my-creative-space` repo), the two nav destinations are in

@@ -1074,6 +1074,11 @@ export function emailSender() {
   const own = String(getSetting('resend_api_key', '') || '').trim();
   const ownFrom = String(getSetting('notif_from_email', '') || '').trim();
   if (own && ownFrom) return { key: own, from: ownFrom, shared: false };
+  return kairoSender();
+}
+
+/** The platform's own sender whatever the salon has set up, or null. */
+export function kairoSender() {
   if (SHARED_RESEND_KEY() && SHARED_RESEND_FROM()) {
     return { key: SHARED_RESEND_KEY(), from: SHARED_RESEND_FROM(), shared: true };
   }

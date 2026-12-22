@@ -140,6 +140,13 @@ a { color: var(--accent); text-decoration: none; }
 }
 
 .sidebar-foot { margin-top: auto; padding-top: 14px; }
+/* Quiet on purpose: there when an owner goes looking, never in the way. */
+.foot-line {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 2px 12px 0; margin-top: 4px; color: var(--muted); font-size: 11px;
+}
+.foot-line button { padding: 8px 0; color: var(--muted); transition: color var(--dur-state) var(--ease-out); }
+.foot-line button:hover, .foot-line button:focus-visible { color: var(--text); text-decoration: underline; }
 .user-card {
   display: flex; align-items: center; gap: 10px;
   padding: 10px 12px; border-radius: 10px;
@@ -4261,6 +4268,9 @@ html.kc-lock, html.kc-lock body { overflow: hidden; }
 .help-card .card-sub { margin: 6px 0 14px; line-height: 1.6; }
 .help-small { max-width: 760px; }
 .help-foot { color: var(--muted); font-size: 12px; text-align: center; margin: 22px 0 4px; }
+#feedback-error { text-align: left; margin-top: 10px; }
+#feedback-error:empty { margin: 0; }
+.help-foot button { color: var(--accent); padding: 6px 2px; }
 
 /* Settings → Phone notifications: each phone, and whether its alerts arrive. */
 .push-phones { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }

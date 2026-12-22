@@ -27,6 +27,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
  * itself. File uploads and downloads need a file, which a sentence is not. The
  * edge/backup controls protect the server and are not a conversation. Card and
  * text-message provider keys are typed into Settings, never into a chat log.
+ * Feedback to Kairo is the owner's own words, sent by the owner.
  */
 const NEVER = [
   /^\/api\/auth\//, /^\/api\/public\//, /^\/api\/ask/, /^\/api\/kai/, /^\/api\/app\//,
@@ -34,6 +35,7 @@ const NEVER = [
   /^\/api\/setup\//, /^\/api\/edge\//, /^\/api\/backup\/download/, /^\/api\/platform/,
   /\/export$/, /^\/api\/clients\/(import|parse-sheet)/, /^\/api\/services\/import/,
   /^\/api\/photos\/:id$/, /\/photos$/, /^\/api\/sms\/(connect|own-number|login)/, /^\/api\/version/,
+  /^\/api\/feedback/,
 ];
 
 /**

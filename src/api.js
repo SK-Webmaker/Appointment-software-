@@ -109,6 +109,7 @@ import {
   waitlistEnabled, autofillEnabled,
 } from './waitlist.js';
 import { appStoreUrl, appStoreVersion } from './app-store.js';
+import { sendFeedback, supportEmail, FEEDBACK_MAX } from './feedback.js';
 import crypto from 'node:crypto';
 
 const APPT_STATUSES = new Set(['booked', 'confirmed', 'completed', 'cancelled', 'no_show']);
@@ -4379,6 +4380,28 @@ route('POST', '/api/account/refund', async ({ req, user }) => {
     throw httpError(r.status === 404 ? 404 : 502, out?.error || 'The refund could not be completed. Nothing has changed.');
   }
   return out;
+});
+
+/** "Give feedback": the owner's words, emailed to Kairo (src/feedback.js). */
+route('POST', '/api/feedback', async ({ req, user }) => {
+  const b = checkBody(await readJson(req), {
+    message: s.str(FEEDBACK_MAX, { required: true }),
+    page: s.str(40, { pattern: /^[a-z-]+$/ }),
+    in_app: s.bool(),
+  });
+  const message = str(b.message, FEEDBACK_MAX);
+  if (!message) throw httpError(400, 'Write a few words first.');
+  if (rateHit('feedback_day', currentTenant().slug || 'single')) {
+    throw httpError(429, `That's a lot of feedback for one day, thank you. Email anything more to ${supportEmail()}.`);
+  }
+  const r = await sendFeedback({
+    message, page: b.page || '', inApp: b.in_app === true, userAgent: req.headers['user-agent'], user,
+  });
+  if (!r.ok) {
+    console.error(`feedback [${currentTenant().slug || 'single'}]: not sent: ${r.detail}`);
+    throw httpError(502, `That didn't send. Your message is still here: try again in a minute, or email it to ${supportEmail()}.`);
+  }
+  return { ok: true };
 });
 
 // ---------------------------------------------------------------------------

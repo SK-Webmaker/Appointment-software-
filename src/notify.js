@@ -980,8 +980,12 @@ export function fromHeader(name, address) {
   return `"${display.replace(/[\\"]/g, (ch) => `\\${ch}`)}" <${addr}>`;
 }
 
-export async function sendEmail(to, subject, body, html = '', { attachments = [] } = {}) {
-  const sender = emailSender();
+// `sender`, `fromName` and `replyTo` are the salon's own unless a caller says
+// otherwise. Only src/feedback.js does: its email is to Kairo, not to a client.
+export async function sendEmail(to, subject, body, html = '', {
+  attachments = [], sender = emailSender(), fromName = getSetting('business_name', 'Bookings'),
+  replyTo = replyToAddress(), signal = undefined,
+} = {}) {
   if (!sender) return { ok: false, skipped: true, detail: 'Email not configured (add a Resend API key + from address in Settings → Messages)' };
   const { key, from, shared } = sender;
   // Catch a malformed address here rather than letting Resend answer with a
@@ -991,7 +995,6 @@ export async function sendEmail(to, subject, body, html = '', { attachments = []
       ? { ok: false, detail: `The platform's shared From address is not a valid email address: "${from}" (KAIRO_SHARED_FROM)` }
       : { ok: false, detail: `The From address in Settings → Messages is not a valid email address: "${from}"` };
   }
-  const replyTo = replyToAddress();
   // On the shared sender the reply-to is not a nicety. The From address is
   // Kairo's, so without one a client hitting Reply — "can I move to 3pm?" —
   // reaches Kairo's inbox instead of the salon's, and the salon never learns
@@ -1003,7 +1006,7 @@ export async function sendEmail(to, subject, body, html = '', { attachments = []
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: fromHeader(getSetting('business_name', 'Bookings'), from),
+      from: fromHeader(fromName, from),
       to: [to],
       ...(replyTo ? { reply_to: replyTo } : {}),
       subject,
@@ -1016,6 +1019,7 @@ export async function sendEmail(to, subject, body, html = '', { attachments = []
         })),
       } : {}),
     }),
+    signal,
   });
   if (res.ok) {
     if (misroutable) return { ok: true, detail: 'Delivered via Resend — but no reply-to is set, so replies reach Kairo, not you. Add your email in Settings → Business.' };

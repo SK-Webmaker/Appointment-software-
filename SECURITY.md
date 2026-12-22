@@ -146,6 +146,7 @@ and tight where abuse hurts:
 | Login | 20 | 10 min / IP | password brute-force |
 | Public booking (`POST /api/public/book`) | 12 | 5 min / IP | booking spam / slot squatting |
 | Public review submit | 10 | 10 min / IP | review flooding |
+| Give feedback | 5, and 20 a day | 10 min / user+IP; the day is per salon | one salon using up the email allowance they all share |
 | Deposit confirm | 20 | 10 min / IP | token guessing |
 | Public reads (info / availability / ics / review form / verify-email) | 240 | 1 min / IP | scraping, hammering |
 | Authenticated API | 600 | 1 min / user+IP | runaway scripts on a stolen session |

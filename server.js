@@ -415,9 +415,11 @@ async function handle(req, res, url, tenant) {
 
   if (url.pathname.startsWith('/api/')) {
     // Maintenance: reads keep working, writes wait. Signing in and out is
-    // allowed so the owner can still see their diary and is told why.
+    // allowed so the owner can still see their diary and is told why. So is
+    // feedback, which writes nothing here: an owner whose trial has just been
+    // paused is exactly the one worth hearing from.
     if (isReadOnly() && req.method !== 'GET' && req.method !== 'HEAD'
-        && !/^\/api\/auth\/(login|logout)$/.test(url.pathname)) {
+        && !/^\/api\/(auth\/(login|logout)|feedback)$/.test(url.pathname)) {
       refuseReadOnly(res);
       return;
     }

@@ -798,6 +798,12 @@ Falls back to the business email if the field is left blank, and the hint under
 it always states the address replies will *actually* land on, so a typo shows as
 a typo instead of quietly sending them nowhere.
 
+### 💡 Give feedback (v1.98.0)
+A quiet button at the foot of the menu (and of Help) where an owner or their team writes what
+needs fixing or adding. It is emailed to `KAIRO_SUPPORT_EMAIL` through Kairo's own sender, with
+who sent it and the page they were on, and replying to that email answers them. Nothing is stored
+in the salon, and if it did not send, it says so and keeps what they wrote.
+
 ### 📵 The starter-sender reminder (v1.36.0)
 When a business is set up with a lent SMS sender so its texts work on day one,
 Settings → SMS says so until they put their own in. Kairo has no access to their

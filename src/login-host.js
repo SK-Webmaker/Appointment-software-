@@ -20,6 +20,7 @@ import { verifyTurnstileWith } from './turnstile.js';
 import { VERSION } from './version.js';
 import { appStoreBanner } from './app-store.js';
 import { BASE_DOMAIN } from './tenant.js';
+import { supportEmail } from './feedback.js';
 import {
   findAccounts, mintHandoff, salonOrigin, lockedFor, recordFailure, clearFailures,
   loginTurnstile,
@@ -60,11 +61,6 @@ const siteUrl = () => safeUrl(process.env.KAIRO_SITE_URL, `https://${BASE_DOMAIN
  * KAIRO_SIGNUP_URL when it moves to a branded address and every link follows.
  */
 const signupUrl = () => safeUrl(process.env.KAIRO_SIGNUP_URL, 'https://start.kairobookings.com/start');
-
-const supportEmail = () => {
-  const v = String(process.env.KAIRO_SUPPORT_EMAIL || '').trim();
-  return /^[^@\s"'<>]+@[^@\s"'<>]+\.[^@\s"'<>]+$/.test(v) ? v : `support@${BASE_DOMAIN}`;
-};
 
 function csp() {
   const ts = Boolean(loginTurnstile());

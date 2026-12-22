@@ -43,6 +43,7 @@ mutation that survives fails CI. When you fix a bug, add its mutation.
 | `tenants.test.js` | many salons in one process: unknown host → nobody, per-salon data/sessions/tokens, 200 interleaved requests never cross, lazy creation, per-salon maintenance and mute, deletion, per-salon rate limits |
 | `connect.test.js` | the connectors: email set up inside the business's own Resend account with the DNS Resend asks for written to Cloudflare, one DMARC record however many salons connect, a conflicting record aborting the whole thing, an own-domain salon getting the records rather than a green tick, and texts on the salon's own mobile via ClickSend Own Numbers |
 | `app.test.js` | the app: device registration and sign-out, a provider token Apple would accept, the booking that wakes the phone, a phone Apple says is gone being struck out, universal links, deleting the account from inside the app, and the promise that nothing in the workspace quotes a price (App Store 3.1.3(f)) |
+| `feedback.test.js` | "Give feedback": it reaches Kairo and can be replied to, never through the salon's own email account, a failure is told as one, it works from a paused salon, and one salon cannot use up the shared allowance |
 
 ## Conventions
 

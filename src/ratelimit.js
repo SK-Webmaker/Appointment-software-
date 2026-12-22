@@ -63,6 +63,11 @@ const POLICIES = {
   // ten minutes is a message every thirty seconds — faster than anybody runs
   // a salon. The daily cap per salon is in api.js (kaiLimited).
   kai:            { limit: 20,  windowMs: 10 * 60 * 1000 },
+  // "Give feedback" emails Kairo through the sender every salon shares, so a
+  // stuck button (or a mischievous trial) must not use up their allowance. The
+  // second is per salon per day, counted in src/api.js.
+  feedback:       { limit: 5,   windowMs: 10 * 60 * 1000 },
+  feedback_day:   { limit: 20,  windowMs: 24 * 60 * 60 * 1000 },
   authed:         { limit: 600, windowMs: 60 * 1000 },      // per user+IP, anti-runaway
   api_global:     { limit: 900, windowMs: 60 * 1000 },      // absolute per-IP ceiling
 };
@@ -136,6 +141,7 @@ export function classifyRequest(method, pathname) {
   // Changing the sign-in email asks for the current password, so a stolen
   // session must not be able to guess it here at the generic authed rate.
   if (pathname === '/api/account/profile') return 'password';
+  if (pathname === '/api/feedback') return 'feedback';
   if (pathname === '/api/auth/forgot') return 'public_forgot';
   if (pathname === '/api/auth/reset' || pathname === '/api/auth/reset/check') return 'public_reset';
   if (pathname === '/api/public/book' && method === 'POST') return 'public_book';

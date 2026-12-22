@@ -26,6 +26,7 @@ import { enablePullToRefresh } from './pull-refresh.js';
 import { mountKai, open as openKai } from './kai.js';
 import { loadTrial, trialBannerHtml } from './trial.js';
 import { mountChecklist } from './checklist.js';
+import { openFeedback } from './feedback.js';
 import { mountRequestBanner, refreshRequestBanner } from './pages/booking-requests.js';
 import { signedIn as nativeSignedIn, signedOut as nativeSignedOut, inApp, updateAvailable } from './native.js';
 
@@ -221,7 +222,7 @@ function renderShell() {
               <div class="u-name">${esc(state.user.name)}</div><div class="u-role">${esc(state.user.role)}</div></a>
             <button class="icon-btn" id="logout" title="Sign out">${icon('logout')}</button>
           </div>
-          <div style="text-align:center;color:var(--muted);font-size:10.5px;margin-top:8px;letter-spacing:0.03em">Kairo v${esc(state.version || '')}</div>
+          <div class="foot-line"><button type="button" id="give-feedback">Give feedback</button><span>Kairo v${esc(state.version || '')}</span></div>
         </div>
       </aside>
       <div class="main">
@@ -268,6 +269,7 @@ function renderShell() {
   root.querySelector('#nav-scrim').addEventListener('click', closeNav);
   root.querySelectorAll('.sidebar .nav-item').forEach((a) => a.addEventListener('click', closeNav));
 
+  root.querySelector('#give-feedback').addEventListener('click', () => { closeNav(); openFeedback(); });
   root.querySelector('#logout').addEventListener('click', async () => {
     await api.post('/api/auth/logout');
     state.user = null;
