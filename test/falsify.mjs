@@ -288,13 +288,13 @@ const MUTATIONS = {
   },
   'signup-forgets-the-page-that-sold-it': {
     file: 'platform/signup.js', suites: ['signup'],
-    find: "  ).run(ownerId, slug, businessName, abnDigits, clean(input.tz, 60) || 'Australia/Melbourne', phone, PRICE_CENTS(), hash, salt, clean(ip, 60), token, source);",
-    replace: "  ).run(ownerId, slug, businessName, abnDigits, clean(input.tz, 60) || 'Australia/Melbourne', phone, PRICE_CENTS(), hash, salt, clean(ip, 60), token, '');",
+    find: "  ).run(ownerId, slug, businessName, abnDigits, clean(input.tz, 60) || 'Australia/Melbourne', phone, trial ? 0 : planTotal(plan), trial ? 'trial' : plan.id, hash, salt, clean(ip, 60), token, source);",
+    replace: "  ).run(ownerId, slug, businessName, abnDigits, clean(input.tz, 60) || 'Australia/Melbourne', phone, trial ? 0 : planTotal(plan), trial ? 'trial' : plan.id, hash, salt, clean(ip, 60), token, '');",
   },
   'signup-source-taken-unchecked': {
     file: 'platform/signup.js', suites: ['signup'],
-    find: "  const source = /^[a-z0-9][a-z0-9-]{0,59}$/.test(String(input.source ?? '')) ? String(input.source) : '';",
-    replace: "  const source = String(input.source ?? '').slice(0, 60);",
+    find: "  let source = /^[a-z0-9][a-z0-9-]{0,59}$/.test(String(input.source ?? '')) ? String(input.source) : '';",
+    replace: "  let source = String(input.source ?? '').slice(0, 60);",
   },
   'update-offered-to-an-app-ahead-of-the-store': {
     file: 'public/js/native.js', suites: ['app-store'],
@@ -918,7 +918,7 @@ const MUTATIONS = {
   },
   'expired-signup-keeps-its-address': {
     file: 'platform/signup.js', suites: ['signup'],
-    find: "  if (db.prepare(\"SELECT id FROM businesses WHERE slug = ? AND state != 'expired'\").get(slug)) return { ok: false, reason: 'That address is taken.' };",
+    find: "  if (db.prepare(\"SELECT id FROM businesses WHERE slug = ? AND state NOT IN ('expired', 'trial_deleted')\").get(slug)) return { ok: false, reason: 'That address is taken.' };",
     replace: "  if (db.prepare('SELECT id FROM businesses WHERE slug = ?').get(slug)) return { ok: false, reason: 'That address is taken.' };",
   },
   'dns-written-but-not-checked': {
@@ -1365,8 +1365,9 @@ const MUTATIONS = {
     // No code, no payment page: a stranger must not reach Stripe on somebody
     // else's address.
     file: 'platform/signup.js', suites: ['signup'],
-    find: "  if (!owner.email_verified) throw err(400, 'Confirm your email first');",
-    replace: '',
+    // Quoted with the line after it: startTrial has the same check.
+    find: "  if (!owner.email_verified) throw err(400, 'Confirm your email first');\n  if (['paid',",
+    replace: "  if (['paid',",
   },
   'signup-texts-a-code-again': {
     file: 'platform/signup.js', suites: ['signup'],
@@ -1498,8 +1499,8 @@ const MUTATIONS = {
     // The refund has switched the salon off; the copy it could not email is
     // still owed, so the operator's "Send their data" must still reach it.
     file: 'src/platform.js', suites: ['refund-delete'],
-    find: '    const t = getTenant(slug, { includeDeleted: true });',
-    replace: '    const t = getTenant(slug);',
+    find: "    const t = getTenant(slug, { includeDeleted: true });\n    if (!t) throw httpError(404, 'No such salon');",
+    replace: "    const t = getTenant(slug);\n    if (!t) throw httpError(404, 'No such salon');",
   },
   'parting-copy-not-attached': {
     file: 'src/parting-copy.js', suites: ['refund-delete'],
@@ -1586,7 +1587,7 @@ const MUTATIONS = {
   // ── The narrated videos ───────────────────────────────────────────────────
   'pressed-video-without-captions': {
     file: 'public/js/video.js', suites: ['videos'],
-    find: '${sources(v.src)}${captions(v.src)}</video>',
+    find: '${sources(v.src)}${captions(v.src, { on: true })}</video>',
     replace: '${sources(v.src)}</video>',
   },
   'stale-video-address': {
