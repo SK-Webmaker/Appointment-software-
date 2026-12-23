@@ -153,16 +153,20 @@ export function addMonthsUnix(unix, n) {
 }
 
 /**
- * Stop a monthly plan after its last payment. Payments land at the anchor and
- * then each month after it, so cancelling a day before the payment that would
- * come next means exactly `payments` charges, never one more. No proration:
- * the last month is paid for and runs to its end.
+ * Stop a plan after its last payment. Payments land at the anchor and then each
+ * month (or week) after it, so the plan ends at the exact moment the payment
+ * after the last would fall due: `payments` charges, never one more.
+ *
+ * Exactly then, not a day sooner. Stripe charges the last period only for the
+ * days it runs, whatever proration_behavior says, so ending a day early
+ * turned a last weekly A$100 into A$85.71, six days of seven. This is the
+ * same date Stripe sets itself for a schedule of a fixed length.
  */
 export async function limitInstallments(subscriptionId, payments, interval = 'month') {
   const sub = await call(`/subscriptions/${encodeURIComponent(subscriptionId)}`);
   const anchor = Number(sub.billing_cycle_anchor || sub.start_date || sub.created);
   if (!anchor) throw new Error('Stripe did not say when the plan started');
-  const cancelAt = (interval === 'week' ? anchor + payments * 7 * 86400 : addMonthsUnix(anchor, payments)) - 86400;
+  const cancelAt = (interval === 'week' ? anchor + payments * 7 * 86400 : addMonthsUnix(anchor, payments));
   await call(`/subscriptions/${encodeURIComponent(subscriptionId)}`, {
     cancel_at: String(cancelAt), proration_behavior: 'none', 'metadata[installments]': String(payments),
   }, `kairo-installments-${subscriptionId}`);

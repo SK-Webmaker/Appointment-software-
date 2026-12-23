@@ -355,10 +355,11 @@ test('a founding trial keeps at A$200, the places run out, and a month later the
   await payLatest();
   await until(() => row('foundertrial').state === 'ready', 15000);
   assert.equal(row('foundertrial').plan, 'founder_weekly');
-  // Stripe is told to stop after the second payment: a day before a third would fall due.
+  // Stripe is told to stop when a third payment would fall due, and not a day
+  // sooner: it charges the last week by the day, so sooner is less than A$100.
   const sub = stripe.subscriptions.get(row('foundertrial').stripe_subscription);
   await until(() => sub.cancel_at);
-  assert.equal(sub.cancel_at, sub.billing_cycle_anchor + 2 * 7 * DAY / 1000 - 86400);
+  assert.equal(sub.cancel_at, sub.billing_cycle_anchor + 2 * 7 * DAY / 1000);
   // Both places are gone now.
   assert.equal((await platform.api('GET', `/api/offer?code=${OFFER}`)).json.places_left, 0);
   const late = await offerSignup('toolate', { plan: 'founder', offer: OFFER });

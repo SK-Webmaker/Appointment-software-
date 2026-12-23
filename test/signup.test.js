@@ -520,16 +520,16 @@ test('both ways to pay are on offer: A$400 once, or three monthly payments of A$
   assert.deepEqual([plans.monthly.cents, plans.monthly.payments, plans.monthly.total_cents], [15000, 3, 45000]);
 });
 
-test('a monthly plan is cancelled the day before a fourth payment would fall, in every kind of month', () => {
+test('a monthly plan ends when a fourth payment would fall due, in every kind of month', () => {
   const at = (s) => Math.floor(Date.parse(s) / 1000);
   const iso = (u) => new Date(u * 1000).toISOString().slice(0, 10);
   assert.equal(iso(addMonthsUnix(at('2026-11-16T09:00:00Z'), 3)), '2027-02-16');
   assert.equal(iso(addMonthsUnix(at('2026-11-30T09:00:00Z'), 3)), '2027-02-28', 'the 30th clamps to February, like Stripe');
   assert.equal(iso(addMonthsUnix(at('2027-12-31T09:00:00Z'), 2)), '2028-02-29', 'a leap year');
-  // Third payment at +2 months, cancellation before +3: always after the third.
+  // Third payment at +2 months, the end at +3: always after the third.
   for (const start of ['2026-11-30T09:00:00Z', '2026-12-31T09:00:00Z', '2027-01-31T09:00:00Z']) {
     const a = at(start);
-    const cancel = addMonthsUnix(a, 3) - 86400;
+    const cancel = addMonthsUnix(a, 3);
     assert.ok(cancel > addMonthsUnix(a, 2), `${start}: the third payment is taken before the plan ends`);
   }
 });
@@ -565,7 +565,7 @@ test('pay monthly: A$150 now, three payments in all, and the plan stops itself a
   assert.match(b.stripe_customer, /^cus_/);
   const sub = stripe.subscriptions.get(b.stripe_subscription);
   assert.ok(sub, 'the subscription is recorded against the salon');
-  assert.equal(sub.cancel_at, addMonthsUnix(sub.billing_cycle_anchor, 3) - 86400, 'ends the day before a fourth payment');
+  assert.equal(sub.cancel_at, addMonthsUnix(sub.billing_cycle_anchor, 3), 'ends when a fourth payment would fall due, so the third is charged in full');
   assert.equal(sub.proration_behavior, 'none', 'the last month is not credited back');
 });
 

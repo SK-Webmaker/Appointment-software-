@@ -1369,6 +1369,12 @@ const MUTATIONS = {
     find: "  if (!owner.email_verified) throw err(400, 'Confirm your email first');\n  if (['paid',",
     replace: "  if (['paid',",
   },
+  'last-payment-charged-short': {
+    // Ending a day early makes Stripe bill the last period by the day.
+    file: 'platform/stripe.js', suites: ['trial', 'signup'],
+    find: 'addMonthsUnix(anchor, payments));',
+    replace: 'addMonthsUnix(anchor, payments)) - 86400;',
+  },
   'signup-texts-a-code-again': {
     file: 'platform/signup.js', suites: ['signup'],
     find: "  record(businessId, 'code:email', e.ok ? 'sent' : e.detail);\n  return { email: e };",
